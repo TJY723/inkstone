@@ -1,0 +1,53 @@
+{
+  "format": "novel-studio-empty-project",
+  "version": 1,
+  "dataFormatVersion": "2026-07",
+  "project": {
+    "name": "",
+    "synopsis": "",
+    "genre": "",
+    "language": "zh-CN",
+    "expectedLength": 0
+  },
+  "worldBook": {
+    "categories": [
+      "世界本源",
+      "世界结构",
+      "社会制度",
+      "国家",
+      "地区",
+      "地点",
+      "文化",
+      "经济",
+      "历史纪元",
+      "作者真相"
+    ],
+    "entries": []
+  },
+  "characters": [],
+  "organizations": [],
+  "rules": [],
+  "locations": [],
+  "items": [],
+  "plotlines": [],
+  "volumes": [],
+  "chapters": [],
+  "foreshadowing": [],
+  "timeline": {
+    "types": [
+      "世界历史",
+      "主线剧情",
+      "人物生平",
+      "组织行动",
+      "隐藏事件",
+      "平行方案"
+    ],
+    "events": []
+  },
+  "ideaInbox": [],
+  "pendingCandidates": [],
+  "defaultStatuses": {
+    "canon": ["候选", "已确认正史", "锁定正史", "平行方案", "已废弃"],
+    "idea": ["草稿", "待分析", "分析中", "待补充", "待确认", "部分写入", "已写入", "已拒绝", "处理失败"]
+  }
+}
