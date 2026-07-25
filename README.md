@@ -95,4 +95,4 @@ GitHub 仅用于保存和发布源代码，不会自动运行网页。
 AI 生成内容应经过作者确认后再写入正式设定。
 License
 
-本项目采用 MIT License。
+本项目采用 MIT License
