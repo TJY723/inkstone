@@ -1,0 +1,143 @@
+/* ============================================================
+   99 — 响应式（最后加载，确保覆盖前面的桌面样式）
+   侧边栏在窄屏下由脚本自动收起（见 09-app.js · navApply）
+   ============================================================ */
+
+@media (max-width: 1180px) {
+  :root { --aside-w: 288px; }
+  .writing { grid-template-columns: 208px minmax(0, 1fr); }
+  .btn.topsearch { min-width: 0; }
+  .topsearch > span { display: none; }
+  .flow-launch { align-items: flex-start; flex-direction: column; gap: 16px; }
+}
+
+@media (max-width: 980px) {
+  .split.with-aside { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .aside {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    max-height: 48px;
+  }
+  .aside.mobile-open { height: 42vh; max-height: 42vh; }
+  .aside:not(.mobile-open) .aside-body { display: none; }
+  .aside .btn.aside-toggle { display: inline-flex; margin-left: auto; }
+  .writing { grid-template-columns: 184px minmax(0, 1fr); }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .dash-hero-acts { justify-content: flex-start; }
+  .map-canvas { margin: 0 16px 30px; min-height: 380px; padding: 16px; }
+  .tl-item { padding-left: 34px; }
+  .tl-dot { left: 4px; }
+  .tl-line { left: 8px; }
+  .assistant-grid { grid-template-columns: minmax(0, 1fr); }
+  .assistant-result #as-result-body { min-height: 330px; }
+}
+
+@media (max-width: 760px) {
+  :root { --rail-w: 60px; --topbar-h: 52px; }
+  body:not(.zen) .app,
+  body:not(.zen).agent-open .app { grid-template-columns: var(--rail-w) minmax(0,1fr); transition: none; }
+
+  /* 侧栏：图标 + 小字标签 */
+  .rail-scroll, .rail-foot { padding-left: 6px !important; padding-right: 6px !important; }
+  .rail-btn { flex-direction: column; justify-content: center; gap: 2px; height: 48px !important; padding: 0 !important; }
+  .rail-btn svg { width: 17px; height: 17px; flex-basis: auto; }
+  body.nav-collapsed .rail-txt { display: block; flex: 0 0 auto; font-size: 9.5px; line-height: 12px; letter-spacing: 0; }
+  body.nav-collapsed .rail-btn.on::before { left: -6px; }
+  body.nav-collapsed .rail-btn[data-tip]:hover::after { display: none; }
+  .rail-collapse { display: none; }
+
+  .topbar { padding: 0 12px; gap: 8px; }
+  .crumb .hide-sm { display: none; }
+  .topbar-div { display: none; }
+  .topsearch kbd { display: none; }
+  .btn.topsearch { padding: 0 9px; }
+  .wrap, .flow-wrap { padding: 20px 16px 64px; }
+
+  .stat { padding: 13px 14px; }
+  .stat-v { font-size: 24px; }
+  .dash-hero { padding: 20px 20px 20px 22px; }
+  .dash-hero h1 { font-size: 24px; }
+
+  .novel-grid, .ent-grid { grid-template-columns: minmax(0, 1fr); }
+  .genre-grid { grid-template-columns: repeat(3, 1fr); }
+  .vhead h1 { font-size: 21px; }
+
+  /* 写作：章节列表折叠到顶部 */
+  .writing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .chapters { border-right: 0; border-bottom: 1px solid var(--line); max-height: 150px; }
+  .chapters-list { display: flex; gap: 6px; overflow-x: auto; padding: 8px; }
+  .chap { flex: 0 0 auto; max-width: 160px; margin-bottom: 0; }
+  .chap.on::before { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 3px; border-radius: 3px 3px 0 0; }
+  .editor-bar { padding: 0 8px 0 12px; gap: 5px; overflow-x: auto; }
+  .editor-title { min-width: 64px; }
+  .editor-bar .btn { flex-shrink: 0; padding-inline: 6px; }
+  .editor-scroll { padding: 16px 0 8px; }
+  .editor-paper { padding: 0 18px; }
+  .editor-body, .editor-backdrop { font-size: 16px; line-height: 1.98; }
+  .editor-foot { padding-inline: 12px; gap: 8px; white-space: nowrap; }
+  .editor-foot > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+
+  .dialog, .dialog.wide { max-width: 100%; }
+  .selmenu button span { display: none; }
+
+  /* 创作流程 */
+  .flow-head h1 { font-size: 24px; }
+  .flow-head { gap: 10px; }
+  .flow-brief { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 20px; }
+  .flow-options { border-left: 0; border-top: 1px solid var(--line-soft); padding: 18px 0 0; }
+  .flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-step { padding: 8px; }
+  .flow-step b { font-size: 12.5px; }
+  .flow-output { padding: 18px; }
+  .flow-output-head { align-items: flex-start; gap: 10px; }
+  .flow-output-head h2 { font-size: 20px; }
+  .flow-launch { padding: 18px; }
+  .flow-actions { width: 100%; }
+  .flow-actions .btn { white-space: normal; }
+  .flow-queue-row { grid-template-columns: 26px minmax(0, 1fr); gap: 10px; }
+  .flow-queue-action { grid-column: 2; justify-content: start; }
+  .flow-foot, .flow-home { flex-direction: column; align-items: flex-start; }
+  .flow-context { align-items: flex-start; }
+  .flow-context .btn { white-space: normal; max-width: 100px; }
+  .flow-story-grid { grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+  .flow-story-details { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .tag-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .flow-tags { padding: 16px; }
+  .flow-tags-head { flex-direction: column; }
+
+  /* 助手 / 改写 */
+  .assistant-input, .assistant-result { padding: 18px; }
+  .ai-revision-grid { grid-template-columns: minmax(0, 1fr); }
+  .ai-revision-grid #ar-result { min-height: 240px; }
+  .ai-revision-dialog { max-height: 95vh; }
+  .ai-selection-tool { right: 12px; bottom: 12px; }
+  .assistant-history-row { flex-wrap: wrap; }
+
+  /* 命令面板 */
+  .cmdk { padding-top: 6vh; }
+  .cmdk-hint { display: none; }
+}
+
+@media (max-width: 520px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar .crumb { display: none; }
+  .topbar-spacer { flex: 1; }
+  .novel-switch { flex: 1 1 auto; }
+  .novel-switch .ns-current { max-width: none; flex: 1; }
+  #btn-quick-ai { font-size: 0; gap: 0; width: 34px; padding: 0; }
+  #btn-quick-ai svg { width: 16px; height: 16px; }
+  .genre-grid { grid-template-columns: repeat(2, 1fr); }
+  .preset-grid { grid-template-columns: 1fr 1fr; }
+  .stat-grid { gap: 8px; }
+}
+
+/* ---------- 减少动效 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .card-hover:hover, .ent:hover, .novel:hover { transform: none; }
+}

@@ -1,0 +1,28 @@
+# Dependencies & build artifacts
+node_modules/
+
+# Local runtime logs, collaboration scratch, and temp caches
+output/
+dev/.cache/
+dev/agent-acceptance/out/
+dev/shots/
+.playwright-cli/
+.claude/
+.superpowers/
+
+# Archived legacy backend / venv / local SQLite databases
+_legacy/
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets & local env files
+.env
+.env.*
+!.env.example
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

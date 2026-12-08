@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light dark">
+<title>砚 · Novel Studio</title>
+<link rel="stylesheet" href="css/00-tokens.css">
+<link rel="stylesheet" href="css/01-base.css">
+<link rel="stylesheet" href="css/02-shell.css">
+<link rel="stylesheet" href="css/03-components.css">
+<link rel="stylesheet" href="css/04-ai.css">
+<link rel="stylesheet" href="css/05-pages.css">
+<link rel="stylesheet" href="css/06-views-extra.css">
+<link rel="stylesheet" href="css/07-import.css">
+<link rel="stylesheet" href="css/08-cmdk.css">
+<link rel="stylesheet" href="css/09-generation.css">
+<link rel="stylesheet" href="css/10-assistant.css">
+<link rel="stylesheet" href="css/11-agent.css">
+<link rel="stylesheet" href="css/99-responsive.css">
+</head>
+<body>
+
+<div class="app">
+  <!-- ============ 左侧导航 ============ -->
+  <nav class="rail" id="rail" aria-label="主导航">
+    <div class="rail-brand">
+      <div class="rail-mark" aria-hidden="true" data-i18n-skip>砚</div>
+      <div class="rail-brand-txt"><b>砚</b><span>小说工作室</span></div>
+    </div>
+
+    <div class="rail-scroll">
+      <div class="rail-group" role="group" aria-label="工作台">
+        <div class="rail-label">工作台</div>
+        <button class="rail-btn on" data-view="dash" data-tip="总览" title="总览">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="rail-txt">总览</span>
+        </button>
+        <button class="rail-btn" data-view="quick" data-tip="一键开书" title="一键开书 · 零门槛爆款配方向导">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 6 6 3-6 2-2 7-2-7-6-2 6-3 2-6z"/></svg><span class="rail-txt">一键开书</span>
+        </button>
+        <button class="rail-btn" data-view="generation" data-tip="专业精调" title="专业精调 · 高级标签、模型参数与写作规则">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="rail-txt">专业精调</span>
+        </button>
+      </div>
+
+      <div class="rail-group" role="group" aria-label="创作顺序">
+        <div class="rail-label">创作顺序</div>
+        <button class="rail-btn" data-view="world" data-tip="01 世界观" title="01 世界观 · 人物、地点与规则">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18 15 15 0 010-18z"/></svg><span class="rail-txt">世界观</span><span class="rail-step" aria-hidden="true">01</span>
+        </button>
+        <button class="rail-btn" data-view="outline" data-tip="02 大纲" title="02 大纲 · 先写故事结构与分章大纲">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="rail-txt">大纲</span><span class="rail-step" aria-hidden="true">02</span>
+        </button>
+        <button class="rail-btn" data-view="write" data-tip="03 写作" title="03 写作 · 大纲定稿后撰写与修改章节">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span class="rail-txt">写作</span><span class="rail-step" aria-hidden="true">03</span>
+        </button>
+        <button class="rail-btn" data-view="review" data-tip="04 AI 审校" title="04 AI 审校 · 成稿一致性与节奏检查">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span class="rail-txt">AI 审校</span><span class="rail-step" aria-hidden="true">04</span>
+        </button>
+      </div>
+
+      <details class="rail-more" id="rail-more">
+        <summary>资料与草稿</summary>
+        <button class="rail-btn" data-view="notes" data-tip="资料" title="资料">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg><span class="rail-txt">资料</span>
+        </button>
+        <button class="rail-btn" data-view="drafts" data-tip="草稿箱" title="草稿箱">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span class="rail-txt">草稿箱</span>
+        </button>
+        <button class="rail-btn" data-view="ideas" data-tip="灵感速记" title="灵感速记">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0012 3z"/></svg><span class="rail-txt">灵感速记</span>
+        </button>
+        <button class="rail-btn" data-view="timeline" data-tip="时间线" title="时间线">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/></svg><span class="rail-txt">时间线</span>
+        </button>
+      </details>
+    </div>
+
+    <div class="rail-foot">
+      <button class="rail-btn" data-view="settings" data-tip="设置" title="设置">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 003.68 15a1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 003.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68 1.65 1.65 0 0010 3.17V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0020.32 9c.14.6.65 1.03 1.26 1.03H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span class="rail-txt">设置</span>
+      </button>
+      <button class="rail-btn rail-collapse" id="btn-nav-toggle" data-tip="展开侧栏" title="收起侧栏" aria-label="收起侧栏" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="rail-txt">收起侧栏</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ============ 主区 ============ -->
+  <main class="main">
+    <header class="topbar">
+      <div class="crumb" id="crumb">
+        <b>总览</b>
+      </div>
+      <div class="topbar-spacer"></div>
+      <button class="btn topsearch" id="btn-search" title="搜索功能、页面、章节（Ctrl+K）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span>搜索功能、章节…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="novel-switch" id="novel-switch"></div>
+      <div class="topbar-div" aria-hidden="true"></div>
+      <button class="btn btn-ghost btn-icon lang-btn" id="btn-lang" data-i18n-skip title="切换语言 · Switch language" aria-label="切换语言 · Switch language">EN</button>
+      <button class="btn btn-ghost btn-icon" id="btn-theme" title="夜间书写模式（Ctrl+J）" aria-label="切换日间 / 夜间模式">
+        <svg id="ico-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+      </button>
+      <button class="btn btn-ai" id="btn-quick-ai" aria-label="AI 助手：打开或收起创作智能体" aria-pressed="false" title="打开或收起右侧的创作智能体">
+        <svg class="spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+        AI 助手
+      </button>
+    </header>
+
+    <div class="views" id="views"></div>
+  </main>
+
+  <!-- ============ 右侧：创作智能体 ============ -->
+  <aside class="agent" id="agent" aria-label="创作智能体"></aside>
+</div>
+
+<!-- 选中文本浮条 -->
+<div class="selmenu" id="selmenu">
+  <button data-sel="rewrite"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>润色</button>
+  <button data-sel="expand"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>扩写</button>
+  <button data-sel="condense"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>精简</button>
+  <div class="vd"></div>
+  <button data-sel="continue"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>接着写</button>
+  <div class="vd"></div>
+  <button data-sel="agent" title="带选中文字发给右侧创作智能体（Ctrl+L）"><svg class="sp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>问智能体</button>
+</div>
+
+<!-- 通用弹窗容器 -->
+<div class="mask" id="mask"><div class="dialog" id="dialog"></div></div>
+
+<!-- AI 控制台 -->
+<div class="mask" id="mask-ai"><div class="dialog wide" id="dialog-ai"></div></div>
+
+<!-- 专注模式退出按钮 -->
+<button class="btn btn-sm zen-exit" id="btn-zen-exit" title="退出专注模式（Esc）">退出专注 · Esc</button>
+
+<!-- 提示条 -->
+<div class="toast" id="toast"></div>
+
+<script src="js/00-i18n.js"></script>
+<script src="js/i18n-en.js"></script>
+<script src="js/01-store.js"></script>
+<script src="js/02-ai.js"></script>
+<script src="js/02b-ai-gen.js"></script>
+<script src="js/02g-ai-gen-en.js"></script>
+<script src="js/02c-writing-presets.js"></script>
+<script src="js/02d-prompt-library.js"></script>
+<script src="js/02e-style-vault.js"></script>
+<script src="js/02f-story-tags.js"></script>
+<script src="js/02h-story-kits.js"></script>
+<script src="js/03-ui.js"></script>
+<script src="js/03b-ai-panel.js"></script>
+<script src="js/04-view-dash.js"></script>
+<script src="js/05-view-write.js"></script>
+<script src="js/05b-write-ai.js"></script>
+<script src="js/06-view-world.js"></script>
+<script src="js/07-view-plan.js"></script>
+<script src="js/08-view-misc.js"></script>
+<script src="js/09-app.js"></script>
+<script src="js/10-import.js"></script>
+<script src="js/11-view-extra.js"></script>
+<script src="js/12b-zip.js"></script>
+<script src="js/12-export.js"></script>
+<script src="js/13-drop.js"></script>
+<script src="js/14-cmdk.js"></script>
+<script src="js/15-generation-engine.js"></script>
+<script src="js/16-view-generation.js"></script>
+<script src="js/16b-view-quick.js"></script>
+<script src="js/17-ai-collaboration.js"></script>
+<script src="js/18-view-assistant.js"></script>
+<script src="js/19-starfield.js"></script>
+<script src="js/20-agent-tools.js"></script>
+<script src="js/21-agent.js"></script>
+<script src="js/22-ai-import.js"></script>
+</body>
+</html>

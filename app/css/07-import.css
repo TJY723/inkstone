@@ -1,0 +1,178 @@
+/* ============================================================
+   07 — 导入整本小说
+   ============================================================ */
+
+.imp-foot {
+  display: flex; gap: 9px; justify-content: flex-end;
+  padding: 15px 0 4px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  position: sticky; bottom: -20px;
+  background: var(--paper-raised);
+}
+
+.imp-tip {
+  font-size: 12.5px; line-height: 1.78;
+  color: var(--ink-soft);
+  background: var(--gild-pale);
+  border-left: 2px solid var(--gild);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  padding: 11px 14px;
+  margin-bottom: 18px;
+}
+.imp-tip b { color: var(--ink); font-weight: 650; }
+
+/* ---------- 拖放区 ---------- */
+.imp-drop { min-height: 190px; resize: vertical; line-height: 1.82; }
+.imp-drop.imp-over {
+  border-color: var(--gild);
+  background: var(--paper-warm);
+  box-shadow: 0 0 0 3px var(--gild-ring);
+}
+
+.imp-file { display: flex; align-items: center; gap: 12px; }
+.imp-name {
+  font-size: 12.5px; color: var(--ink-mute);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.imp-stat { font-size: 12px; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+
+/* ---------- 解析结果摘要 ---------- */
+.imp-done {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-bottom: 18px;
+}
+
+/* ---------- 章节校对表 ---------- */
+.imp-chaps {
+  max-height: 300px; overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+}
+.imp-chap {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.imp-chap:last-child { border-bottom: 0; }
+.imp-chap:hover { background: var(--paper-hi3); }
+
+.imp-num {
+  flex: 0 0 26px;
+  font-family: var(--font-num);
+  font-size: 12px; color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.imp-title-in {
+  flex: 1; min-width: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--r-xs);
+  padding: 5px 7px;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  color: var(--ink);
+  letter-spacing: .01em;
+}
+.imp-title-in:hover { border-color: var(--line); }
+.imp-title-in:focus {
+  outline: none;
+  border-color: var(--jade);
+  background: var(--paper-raised);
+}
+.imp-wc {
+  flex: 0 0 auto;
+  font-size: 11.5px; color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 设定候选 ---------- */
+.imp-ents {
+  max-height: 280px; overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.imp-ent {
+  display: flex; align-items: baseline; gap: 9px;
+  padding: 9px 13px;
+  border-bottom: 1px solid var(--line-soft);
+  cursor: pointer;
+  font-size: 13px;
+}
+.imp-ent:last-child { border-bottom: 0; }
+.imp-ent:hover { background: var(--jade-pale); }
+.imp-ent input { margin-top: 3px; flex: 0 0 auto; accent-color: var(--jade); }
+.imp-ent b {
+  flex: 0 0 auto; color: var(--ink);
+  font-family: var(--font-serif); font-weight: 600;
+  letter-spacing: .012em;
+}
+.imp-ent-d {
+  flex: 1; min-width: 0;
+  color: var(--ink-mute); font-size: 12.5px; line-height: 1.62;
+}
+
+/* 导入来源标记 */
+.imp-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; color: var(--gild-text);
+}
+
+@media (max-width: 520px) {
+  .imp-chaps, .imp-ents { max-height: 220px; }
+  .imp-ent { flex-wrap: wrap; }
+}
+
+/* ============================================================
+   全局拖拽导入提示层
+   ============================================================ */
+.droplayer {
+  position: fixed; inset: 0; z-index: 900;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--night) 48%, transparent);
+  backdrop-filter: blur(4px) saturate(1.1);
+  opacity: 0; pointer-events: none;
+  transition: opacity var(--fast) var(--ease);
+}
+.droplayer.on { opacity: 1; }
+
+.drop-card {
+  display: grid; justify-items: center; gap: 13px;
+  padding: 42px 58px;
+  border-radius: var(--r-lg);
+  border: 1.5px dashed color-mix(in srgb, var(--gild) 52%, transparent);
+  background: var(--paper-raised);
+  box-shadow: var(--sh-4);
+  transform: translateY(6px) scale(.98);
+  transition: transform var(--norm) var(--ease);
+}
+.droplayer.on .drop-card { transform: none; }
+
+.drop-ico {
+  width: 54px; height: 54px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: var(--gild);
+  background: var(--gild-pale);
+  border: 1px solid var(--line-gild);
+}
+.drop-ico svg { width: 25px; height: 25px; stroke-width: 1.6; }
+
+.drop-t {
+  font-family: var(--font-serif);
+  font-size: 18px; font-weight: 600;
+  letter-spacing: .05em; color: var(--ink);
+}
+.drop-s {
+  font-size: 12.5px; color: var(--ink-mute);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+@media (max-width: 520px) {
+  .drop-card { padding: 30px 26px; }
+  .drop-t { font-size: 15px; }
+}

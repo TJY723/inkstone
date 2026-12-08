@@ -1,0 +1,263 @@
+/* ============================================================
+   04 — AI 组件层
+   AI 区块 / 下一步建议 / 候选卡 / 生成态 / 建议条 / 胶囊 / 审查条目 / 开关
+   金色只属于 AI：看到金色，就知道这里会调用模型。
+   ============================================================ */
+
+/* ---------- AI 区块容器（极简暖宣，去掉笨重渐变与色条） ---------- */
+.ai-block {
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  border-radius: var(--r-lg);
+  padding: 18px 22px;
+  position: relative;
+  box-shadow: none;
+}
+.ai-block-head {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 14px;
+  font-size: 13px; font-weight: 500;
+  color: var(--ink);
+  letter-spacing: .02em;
+}
+.ai-block-head svg { width: 14px; height: 14px; color: var(--gild); }
+.ai-block-head .spacer { flex: 1; }
+.ai-block-head .note { font-size: 12px; font-weight: 400; color: var(--ink-mute); letter-spacing: 0; }
+
+/* ---------- AI 建议的下一步（总览页） ---------- */
+.sug-list { display: grid; gap: 8px; }
+.sug {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center; gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  text-align: left;
+  border: 1px solid var(--line-gild);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--paper-raised) 70%, transparent);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  transition: background var(--fast), border-color var(--fast), transform var(--fast), box-shadow var(--fast);
+}
+.sug:hover { background: var(--paper-raised); border-color: var(--gild-bright); transform: translateX(2px); box-shadow: var(--sh-2); }
+.sug-ico {
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  display: grid; place-items: center;
+  background: var(--gild-pale); color: var(--gild);
+  border: 1px solid var(--line-gild);
+}
+.sug-ico svg { width: 14px; height: 14px; }
+.sug-txt { min-width: 0; }
+.sug-txt b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 1px; }
+.sug-txt small { display: block; font-size: 12px; color: var(--ink-mute); line-height: 1.55; }
+.ai-mark { color: var(--gild-text); }
+.sug-go { color: var(--ink-faint); width: 15px; height: 15px; transition: transform var(--fast), color var(--fast); }
+.sug:hover .sug-go { color: var(--gild); transform: translateX(2px); }
+
+/* ---------- 候选卡 ---------- */
+.cand {
+  border: 1px solid var(--line-gild);
+  background: var(--paper-raised);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  position: relative;
+  box-shadow: var(--sh-1);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+.cand:last-child { margin-bottom: 0; }
+.cand:hover { border-color: var(--gild-bright); box-shadow: var(--sh-2); }
+.cand.applied { border-color: var(--jade); background: var(--jade-pale); }
+.cand.rejected { opacity: .4; }
+
+.cand-label {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 11px; font-weight: 650;
+  letter-spacing: .08em;
+  color: var(--gild-text);
+  margin-bottom: 9px;
+}
+.cand-label .n {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--gild-pale);
+  border: 1px solid var(--gild-line);
+  color: var(--gild-text);
+  display: grid; place-items: center;
+  font-family: var(--font-num);
+  font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0;
+}
+.cand.applied .cand-label { color: var(--jade-ink); }
+.cand.applied .cand-label .n { background: var(--paper-raised); border-color: var(--jade); color: var(--jade-ink); }
+
+.cand-text {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  line-height: 1.92;
+  color: var(--ink-soft);
+  letter-spacing: .012em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.cand-acts {
+  display: flex; gap: 7px; flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* ---------- 流式生成态 ---------- */
+.streaming .cand-text::after {
+  content: "▊";
+  color: var(--gild);
+  animation: caret .85s steps(1) infinite;
+  margin-left: 2px;
+}
+@keyframes caret { 50% { opacity: 0; } }
+
+.gen-status {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; color: var(--gild-text);
+  font-weight: 550;
+}
+.pulse-dots { display: inline-flex; gap: 3px; }
+.pulse-dots i {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--gild);
+  animation: pd 1.15s ease-in-out infinite;
+}
+.pulse-dots i:nth-child(2) { animation-delay: .16s; }
+.pulse-dots i:nth-child(3) { animation-delay: .32s; }
+@keyframes pd {
+  0%,100% { opacity: .28; transform: scale(.7); }
+  50%     { opacity: 1;  transform: scale(1); }
+}
+
+.gen-bar {
+  height: 3px;
+  background: var(--line-soft);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+.gen-bar i {
+  display: block; height: 100%;
+  background: linear-gradient(90deg, var(--gild), var(--gild-bright));
+  border-radius: 3px;
+  transition: width .3s var(--ease);
+}
+
+/* ---------- AI 建议条 ---------- */
+.ai-hint {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px;
+  background: var(--gild-pale);
+  border: 1px solid var(--line-gild);
+  border-radius: var(--r-md);
+  font-size: 12.5px;
+  color: var(--gild-text);
+  line-height: 1.6;
+}
+.ai-hint svg { flex: 0 0 auto; color: var(--gild); width: 15px; height: 15px; }
+.ai-hint .spacer { flex: 1; }
+
+/* ---------- AI 输入区 ---------- */
+.ai-prompt { display: flex; gap: 8px; align-items: flex-end; }
+.ai-prompt .textarea {
+  min-height: 40px; max-height: 130px;
+  border-color: var(--line-gild);
+  font-size: 13.5px;
+}
+.ai-prompt .textarea:focus { border-color: var(--gild); box-shadow: 0 0 0 3px var(--gild-ring); }
+
+/* ---------- 快捷动作胶囊 ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 30px; padding: 0 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  border-radius: var(--r-full);
+  font-size: 12.5px; font-family: var(--font-ui);
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: border-color var(--fast), color var(--fast), background var(--fast), transform var(--fast);
+  white-space: nowrap;
+}
+.chip:hover {
+  border-color: var(--gild-line);
+  color: var(--gild-text);
+  background: var(--gild-pale);
+  transform: translateY(-1px);
+}
+.chip:active { transform: none; }
+.chip:disabled { opacity: .5; cursor: progress; transform: none; }
+.chip svg { width: 13px; height: 13px; color: var(--gild); flex: 0 0 auto; }
+
+/* ---------- AI 一致性审查条目 ---------- */
+.issue {
+  display: flex; gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.issue:last-child { border-bottom: 0; }
+.issue-ico {
+  width: 28px; height: 28px; flex: 0 0 28px;
+  border-radius: var(--r-sm);
+  display: grid; place-items: center;
+  font-size: 13px;
+}
+.issue-ico.warn { background: var(--gild-mid); color: var(--gild-text); }
+.issue-ico.info { background: var(--jade-pale); color: var(--jade-ink); }
+.issue-body { flex: 1; min-width: 0; }
+.issue-body h4 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+.issue-body p { font-size: 12.5px; color: var(--ink-mute); line-height: 1.68; }
+.issue-body .fix {
+  margin-top: 8px;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px; font-weight: 550;
+  color: var(--jade); cursor: pointer; background: none; border: 0;
+  font-family: inherit; padding: 0;
+}
+.issue-body .fix:hover { color: var(--jade-bright); text-decoration: underline; }
+
+/* ---------- AI 开关行 ---------- */
+.ai-toggle {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px;
+  background: var(--gild-pale);
+  border: 1px solid var(--line-gild);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background var(--fast);
+}
+.ai-toggle:hover { background: var(--gild-mid); }
+.ai-toggle-txt { flex: 1; min-width: 0; }
+.ai-toggle-txt b { display: block; font-size: 12.5px; font-weight: 600; color: var(--gild-text); margin-bottom: 2px; }
+.ai-toggle-txt span { font-size: 11.5px; color: var(--gild-text); opacity: .8; line-height: 1.5; }
+
+/* 开关 */
+.sw {
+  width: 36px; height: 20px; flex: 0 0 36px;
+  border-radius: var(--r-full);
+  background: var(--line-strong);
+  position: relative;
+  cursor: pointer;
+  transition: background var(--fast);
+}
+.sw::after {
+  content: ""; position: absolute;
+  left: 2px; top: 2px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15,23,48,.25);
+  transition: transform var(--fast);
+}
+.sw.on { background: var(--gild); }
+.sw.on::after { transform: translateX(16px); }

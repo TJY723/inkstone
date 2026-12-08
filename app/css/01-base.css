@@ -1,0 +1,91 @@
+/* ============================================================
+   01 — 基础：重置 / 排版 / 滚动条 / 焦点 / 工具类
+   排版原则：界面用无衬线求清晰，标题、数字、正文用衬线求文气。
+   ============================================================ */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+
+/* 衬线工具类 */
+.serif, .serif * { font-family: var(--font-serif); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+::selection { background: var(--jade-pale); color: var(--jade-ink); }
+
+/* ---------- 滚动条：细、圆、只在需要时显眼 ---------- */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--r-full);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ---------- 焦点可见性统一（键盘用户） ---------- */
+:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- 中文排版细则 ---------- */
+.editor-body, .cand-text, .tl-desc, .draft-body, .idea-text { text-align: justify; }
+
+.vhead h1, .novel h3, .ent h4, .node-body h4, .dialog-head h2, .aside-head,
+.tl-title, .draft-head b, .export-label, .empty h3, .drop-t, .genre, .chap-t {
+  text-wrap: pretty;
+}
+
+/* 夜间：暗底上保持柔和轻盈，避免发粗发糊 */
+:root[data-theme="night"] :is(.editor-body, .cand-text, .tl-desc, .draft-body, .idea-text, .node-body p, .ent p) {
+  -webkit-font-smoothing: antialiased;
+  font-weight: 400;
+  letter-spacing: .018em;
+}
+:root[data-theme="night"] .editor-body { line-height: calc(var(--prose-lh, 2.02) + 0.06); }
+:root[data-theme="night"] ::selection { background: var(--jade-pale); color: var(--jade-ink); }
+
+/* 主题切换：只过渡颜色，避免布局动画 */
+:root[data-theme] body,
+:root[data-theme] .main,
+:root[data-theme] .card { transition: background-color .28s var(--ease), color .28s var(--ease); }
+
+/* ---------- 骨架屏 ---------- */
+.sk {
+  background: linear-gradient(90deg, var(--paper-sunk) 25%, var(--line-soft) 50%, var(--paper-sunk) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: var(--r-xs);
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* ---------- 通用小工具（替代脚本里的零散内联样式） ---------- */
+.row { display: flex; align-items: center; gap: 8px; }
+.row-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.row-center { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.grow { flex: 1; min-width: 0; }
+.scroll-y { overflow-y: auto; min-height: 0; }
+.muted { color: var(--ink-mute); }
+.faint { color: var(--ink-faint); }
+.small { font-size: 13.5px; }
+.mb-0 { margin-bottom: 0 !important; }

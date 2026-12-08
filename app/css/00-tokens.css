@@ -1,0 +1,196 @@
+/* ============================================================
+   00 — 设计令牌（唯一来源）
+   ------------------------------------------------------------
+   素宣暖纸 × 温润轻墨 × 克制青瓷蓝 × 淡琥珀金（AI 点缀）
+   定位：静奢商业级长篇文学工作台——低疲劳、轻盈排版、久读不累。
+   日间与夜间只在这里定义；组件层一律引用变量，不写死颜色。
+
+   命名沿用旧版以兼容脚本里的内联样式：
+     --jade*  = 主强调色（青瓷蓝）   --gild* = AI 琥珀金
+     --clay*  = 警示 / 删除          --seal* = 印泥（极小面积）
+   ============================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- 素宣纸面（高呼吸感、低反光、极净编辑部质感） ---------- */
+  --paper:        #f8f6f2;   /* 页面底 / 主呼吸画布 */
+  --paper-raised: #ffffff;   /* 稿纸 / 纯净内容卡 */
+  --paper-sunk:   #f0ede7;   /* 轻柔凹槽 / 搜索底 */
+  --paper-edge:   #e3dfd7;
+  --paper-hi:     #ffffff;
+  --paper-hi2:    #fcfbf9;
+  --paper-hi3:    #f6f4ef;
+  --paper-warm:   #fbf8f1;   /* AI 区块极淡暖宣 */
+
+  /* ---------- 轻墨（静奢深炭，拒绝生硬纯黑） ---------- */
+  --ink:       #1f1e1c;
+  --ink-soft:  #494640;
+  --ink-mute:  #77726a;
+  --ink-faint: #a19b92;
+
+  /* ---------- 左侧导航（统一浅石宣纸，轻盈不抢戏） ---------- */
+  --night:        #f3f1ec;
+  --night-mid:    #eeebe4;
+  --night-raised: #e8e4dc;
+  --night-edge:   #e1ddd4;
+  --night-text:   #1f1e1c;
+  --night-mute:   #7c776e;
+
+  /* ---------- 青瓷蓝（克制主强调） ---------- */
+  --jade:        #345b87;
+  --jade-bright: #4771a1;
+  --jade-pale:   #e8f0f8;
+  --jade-ink:    #213f63;
+  --accent-ring: rgba(52,91,135,.15);
+
+  /* ---------- 印泥 ---------- */
+  --seal:      #9e4234;
+  --seal-pale: #f7eae7;
+
+  /* ---------- 赤陶（警示 / 删除 / 红笔删线） ---------- */
+  --clay:      #a84f3a;
+  --clay-pale: #f9ece8;
+  --clay-line: #ebd0c6;
+
+  /* ---------- 青竹（成功 / 已保存 / 红笔新增） ---------- */
+  --ok:      #2c745e;
+  --ok-pale: #e4f2ec;
+
+  /* ---------- 琥珀金（AI 核心标识，温润克制） ---------- */
+  --gild:        #9a7432;
+  --gild-bright: #b58d42;
+  --gild-pale:   #f8f1df;
+  --gild-line:   #e7d7b3;
+  --gild-text:   #6d511e;
+  --gild-hi:     #fdfaf2;
+  --gild-hi2:    #fbf6e9;
+  --gild-mid:    #f2e7cc;
+  --gild-mid2:   #efe2c3;
+  --gild-ring:   rgba(154,116,50,.15);
+
+  /* ---------- 细线 ---------- */
+  --line:        #e8e4dc;
+  --line-soft:   #f0ede6;
+  --line-strong: #d5cfc4;
+  --line-gild:   #e9dec2;
+  --line-night:  #e6e2d9;
+  --hair:        rgba(31,30,28,.06);
+
+  /* ---------- 装饰点（保持极克制） ---------- */
+  --star:       #b8b0a0;
+  --star-alpha: 0;
+  --star-glow:  transparent;
+
+  /* ---------- 影（近乎无感的空气投影） ---------- */
+  --sh-1: 0 1px 2px rgba(30,27,22,.03);
+  --sh-2: 0 2px 8px rgba(30,27,22,.05);
+  --sh-3: 0 6px 20px rgba(30,27,22,.07);
+  --sh-4: 0 12px 40px rgba(24,22,18,.12);
+
+  /* ---------- 圆角 ---------- */
+  --r-xs: 5px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-full: 999px;
+
+  /* ---------- 尺寸（大气舒展，告别偏小局促感） ---------- */
+  --nav-w: 226px;          /* 舒展侧边栏 */
+  --rail-w: 64px;          /* 收起的图标栏 */
+  --aside-w: 316px;
+  --topbar-h: 60px;
+
+  /* ---------- 字体（轻盈清透、字号舒展、久读不累） ---------- */
+  --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI Variable Text",
+             "Segoe UI", -apple-system, "SF Pro Text", sans-serif;
+  --font-serif: "LXGW WenKai", "PingFang SC", "Songti SC", "Noto Serif SC",
+                "FangSong", "STFangsong", Georgia, serif;
+  --font-prose: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei UI",
+                "Segoe UI", -apple-system, sans-serif;
+  --font-prose-serif: "LXGW WenKai", "Songti SC", "Noto Serif SC", "Source Han Serif SC",
+                      "STSong", "FangSong", Georgia, serif;
+  --font-prose-kai: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "楷体", Georgia, serif;
+  --prose-size: 17.5px;
+  --prose-lh: 2.05;
+  --prose-weight: 400;
+  --font-num: "SF Pro Text", "Segoe UI", -apple-system, sans-serif;
+  --font-display: var(--font-serif);
+
+  /* ---------- 动效 ---------- */
+  --ease: cubic-bezier(.23,1,.32,1);
+  --fast: .15s var(--ease);
+  --norm: .22s var(--ease);
+}
+
+/* ============================================================
+   夜间书写模式：静夜暖炭墨。护眼低眩光，无刺眼蓝光。
+   ============================================================ */
+:root[data-theme="night"] {
+  color-scheme: dark;
+
+  --paper:        #151413;
+  --paper-raised: #1c1b19;
+  --paper-sunk:   #121110;
+  --paper-edge:   #2e2c28;
+  --paper-hi:     #23221f;
+  --paper-hi2:    #252420;
+  --paper-hi3:    #191816;
+  --paper-warm:   #221f19;
+
+  --ink:       #e4dfd6;
+  --ink-soft:  #beb8ad;
+  --ink-mute:  #8d877d;
+  --ink-faint: #67625a;
+
+  --night:        #131211;
+  --night-mid:    #181715;
+  --night-raised: #22201d;
+  --night-edge:   #2d2b27;
+  --night-text:   #e4dfd6;
+  --night-mute:   #8b857b;
+
+  --jade:        #7ca4d4;
+  --jade-bright: #95b8e2;
+  --jade-pale:   #1e2938;
+  --jade-ink:    #c6daf2;
+  --accent-ring: rgba(124,164,212,.22);
+
+  --seal:      #c66858;
+  --seal-pale: #2d1e1b;
+
+  --clay:      #d98772;
+  --clay-pale: #2b1d1a;
+  --clay-line: #492f29;
+
+  --ok:      #6bbd9e;
+  --ok-pale: #172d26;
+
+  --gild:        #cfa357;
+  --gild-bright: #e0b76d;
+  --gild-pale:   #272217;
+  --gild-line:   #453a24;
+  --gild-text:   #e3c17e;
+  --gild-hi:     #2b2519;
+  --gild-hi2:    #292318;
+  --gild-mid:    #322a1b;
+  --gild-mid2:   #2f2719;
+  --gild-ring:   rgba(207,163,87,.18);
+
+  --line:        #2a2824;
+  --line-soft:   #22201d;
+  --line-strong: #3c3933;
+  --line-gild:   #463b24;
+  --line-night:  #252320;
+  --hair:        rgba(255,248,235,.06);
+
+  --star:       #8d877d;
+  --star-alpha: 0;
+  --star-glow:  transparent;
+
+  --sh-1: 0 1px 2px rgba(0,0,0,.28);
+  --sh-2: 0 1px 2px rgba(0,0,0,.28), 0 4px 14px rgba(0,0,0,.26);
+  --sh-3: 0 2px 8px rgba(0,0,0,.32), 0 14px 34px rgba(0,0,0,.38);
+  --sh-4: 0 8px 24px rgba(0,0,0,.46), 0 28px 64px rgba(0,0,0,.55);
+}

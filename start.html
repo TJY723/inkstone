@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>砚 · Novel Studio — 开始</title>
+<style>
+  :root { --bg:#0b1324; --ink:#e9eef8; --mute:#9fb0cc; --star:#bcd6ff; --line:rgba(188,214,255,.22); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; }
+  body {
+    font-family: "Noto Serif SC","Source Han Serif SC","Songti SC",serif;
+    color:var(--ink);
+    background: radial-gradient(ellipse at 50% 20%, #1b2a4a 0%, var(--bg) 62%);
+    display:grid; place-items:center; overflow:hidden;
+  }
+  canvas { position:fixed; inset:0; z-index:0; }
+  main { position:relative; z-index:1; text-align:center; padding:48px 32px; max-width:560px; }
+  .seal { width:64px; height:64px; margin:0 auto 22px; border:1px solid var(--line); border-radius:50%;
+          display:grid; place-items:center; font-size:28px; color:var(--star);
+          box-shadow:0 0 32px rgba(140,180,255,.25) inset; }
+  h1 { font-size:34px; font-weight:600; letter-spacing:.32em; margin-bottom:10px; }
+  p.sub { color:var(--mute); font-size:15px; letter-spacing:.08em; margin-bottom:34px; }
+  a.go { display:inline-block; padding:13px 40px; border-radius:999px; color:#0b1324; background:var(--star);
+         text-decoration:none; font-size:16px; letter-spacing:.2em; transition:transform .2s, box-shadow .2s;
+         box-shadow:0 0 0 rgba(188,214,255,0); }
+  a.go:hover, a.go:focus-visible { transform:translateY(-2px); box-shadow:0 8px 32px rgba(188,214,255,.45); outline:none; }
+  ul { list-style:none; margin-top:38px; color:var(--mute); font-size:13px; line-height:2; font-family:system-ui,sans-serif; }
+  code { color:var(--star); }
+  @media (prefers-reduced-motion: reduce) { a.go { transition:none; } }
+  .lang { position:fixed; top:18px; right:20px; z-index:2; padding:6px 12px; border-radius:999px;
+          border:1px solid var(--line); background:transparent; color:var(--mute); font:600 12px system-ui,sans-serif;
+          cursor:pointer; letter-spacing:.06em; }
+  .lang:hover, .lang:focus-visible { color:var(--ink); border-color:var(--star); outline:none; }
+  html[lang="en"] h1 { letter-spacing:.08em; }
+  html[lang="en"] a.go { letter-spacing:.06em; }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<button class="lang" id="lang" type="button" aria-label="Switch language">EN</button>
+<main>
+  <div class="seal" aria-hidden="true">砚</div>
+  <h1 data-en="Yan · Novel Studio">砚 · 小说工作室</h1>
+  <p class="sub" data-en="Runs locally · data stays in this browser">本地运行 · 数据保存在本浏览器</p>
+  <a class="go" href="app/index.html" data-en="Start writing">开始写作</a>
+  <ul>
+    <li data-en="Put manuscripts to import in <code>input/</code>, then drag them into the app or click “Import”">要导入的稿子放进 <code>input/</code>，在应用里拖入或点「导入」</li>
+    <li data-en="Save exported novels to <code>output/</code>">导出的作品建议保存到 <code>output/</code></li>
+    <li data-en="See <code>README.md</code> for instructions">使用说明见 <code>README.md</code></li>
+  </ul>
+</main>
+<script>
+// 界面语言：与应用共用 localStorage 里的 yan.lang（zh / en）
+(function () {
+  let lang = 'zh';
+  try { lang = localStorage.getItem('yan.lang') === 'en' ? 'en' : 'zh'; } catch (e) {}
+  const zh = new Map();
+  const apply = () => {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+    document.title = lang === 'en' ? 'Yan · Novel Studio — Start' : '砚 · Novel Studio — 开始';
+    document.querySelectorAll('[data-en]').forEach(el => {
+      if (!zh.has(el)) zh.set(el, el.innerHTML);
+      el.innerHTML = lang === 'en' ? el.dataset.en : zh.get(el);
+    });
+    const b = document.getElementById('lang');
+    b.textContent = lang === 'en' ? '中文' : 'EN';
+    b.title = lang === 'en' ? '切换到简体中文' : 'Switch to English';
+  };
+  document.getElementById('lang').onclick = () => {
+    lang = lang === 'en' ? 'zh' : 'en';
+    try { localStorage.setItem('yan.lang', lang); } catch (e) {}
+    apply();
+  };
+  apply();
+})();
+
+// 淡蓝星空：少量星点缓慢闪烁，尊重「减少动态效果」设置
+(function () {
+  const c = document.getElementById('sky'), x = c.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, stars = [];
+  function size() {
+    W = c.width = innerWidth * devicePixelRatio; H = c.height = innerHeight * devicePixelRatio;
+    stars = Array.from({ length: Math.round(innerWidth * innerHeight / 5200) }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: (Math.random() * 1.2 + .3) * devicePixelRatio,
+      p: Math.random() * Math.PI * 2, s: Math.random() * .015 + .004
+    }));
+  }
+  function draw() {
+    x.clearRect(0, 0, W, H);
+    for (const st of stars) {
+      st.p += still ? 0 : st.s;
+      x.globalAlpha = .35 + Math.sin(st.p) * .3 + .3;
+      x.fillStyle = '#bcd6ff';
+      x.beginPath(); x.arc(st.x, st.y, st.r, 0, Math.PI * 2); x.fill();
+    }
+    if (!still) requestAnimationFrame(draw);
+  }
+  addEventListener('resize', () => { size(); if (still) draw(); });
+  size(); draw();
+})();
+</script>
+</body>
+</html>

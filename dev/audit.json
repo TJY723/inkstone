@@ -1,0 +1,329 @@
+{
+  "dash": {
+    "clip": [
+      {
+        "el": "div.card",
+        "text": "1\n            ",
+        "by": "div.",
+        "cutRight": -30,
+        "cutBottom": 74
+      },
+      {
+        "el": "div.node",
+        "text": "4\n            ",
+        "by": "div.",
+        "cutRight": -31,
+        "cutBottom": 67
+      },
+      {
+        "el": "span.tag.tag-line",
+        "text": "草稿",
+        "by": "div.",
+        "cutRight": -49,
+        "cutBottom": 27
+      }
+    ],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": -142
+  },
+  "write": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "world": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "outline": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      },
+      {
+        "text": "生成 12 节结构",
+        "w": 125,
+        "need": 130
+      }
+    ],
+    "pageTail": 832
+  },
+  "timeline": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "notes": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "ideas": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "drafts": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "prompts": {
+    "clip": [
+      {
+        "el": "div.card",
+        "text": "一致性审查\n        ",
+        "by": "div.",
+        "cutRight": -30,
+        "cutBottom": 136
+      },
+      {
+        "el": "div.card",
+        "text": "章节续写\n         ",
+        "by": "div.",
+        "cutRight": -30,
+        "cutBottom": 326
+      },
+      {
+        "el": "span.tag.tag-line",
+        "text": "写作",
+        "by": "div.",
+        "cutRight": -904,
+        "cutBottom": 187
+      },
+      {
+        "el": "span.tag.tag-jade",
+        "text": "内置",
+        "by": "div.",
+        "cutRight": -855,
+        "cutBottom": 187
+      },
+      {
+        "el": "button.btn.btn-sm",
+        "text": "运行",
+        "by": "div.",
+        "cutRight": -140,
+        "cutBottom": 192
+      },
+      {
+        "el": "button.btn.btn-sm",
+        "text": "编辑",
+        "by": "div.",
+        "cutRight": -88,
+        "cutBottom": 192
+      },
+      {
+        "el": "button.btn.btn-sm",
+        "text": "删",
+        "by": "div.",
+        "cutRight": -49,
+        "cutBottom": 192
+      }
+    ],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "review": {
+    "clip": [],
+    "overflow": [],
+    "wide": [],
+    "sparse": [],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      }
+    ],
+    "pageTail": 832
+  },
+  "settings": {
+    "clip": [
+      {
+        "el": "div.card",
+        "text": "导出全部数据\n       ",
+        "by": "div.",
+        "cutRight": -89,
+        "cutBottom": 63
+      },
+      {
+        "el": "button.btn",
+        "text": "导入",
+        "by": "div.",
+        "cutRight": -106,
+        "cutBottom": 23
+      },
+      {
+        "el": "div.card",
+        "text": "清空所有数据\n       ",
+        "by": "div.",
+        "cutRight": -89,
+        "cutBottom": 225
+      },
+      {
+        "el": "button.btn.btn-danger",
+        "text": "清空",
+        "by": "div.",
+        "cutRight": -106,
+        "cutBottom": 186
+      }
+    ],
+    "overflow": [],
+    "wide": [],
+    "sparse": [
+      {
+        "el": "card",
+        "h": 265,
+        "empty": 963,
+        "text": "导出全部数据\n         "
+      }
+    ],
+    "tiny": [
+      {
+        "text": "搜索\n       ",
+        "w": 116,
+        "need": 215
+      },
+      {
+        "text": "⇪",
+        "w": 31,
+        "need": 36
+      },
+      {
+        "text": "打开 AI 控制台",
+        "w": 125,
+        "need": 130
+      }
+    ],
+    "pageTail": 832
+  }
+}
