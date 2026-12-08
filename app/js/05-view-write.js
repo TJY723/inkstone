@@ -76,6 +76,13 @@ VIEWS.write = {
         <div class="editor">
           <div class="editor-bar">
             <input class="editor-title" id="w-title" value="${esc(ch.title)}" placeholder="章节标题">
+            <select class="select" id="w-location" title="本章发生地点（与世界舆图联动）" aria-label="本章发生地点" style="width:auto;max-width:150px;height:32px;min-height:32px;padding:0 10px;font-size:13px">
+              <option value="">📍 未绑定地点</option>
+              ${S.entities.filter(e => e.kind === 'location' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e))).map(l =>
+                `<option value="${l.id}" ${Number(ch.locationId) === l.id ? 'selected' : ''} data-i18n-skip>📍 ${esc(l.name)}</option>`).join('')}
+            </select>
+            <button class="btn btn-sm btn-ghost" id="w-state-card" title="查看本章人物状态、数值、持有物校验台账">状态台账</button>
+            <button class="btn btn-sm btn-ghost" id="w-scene-img" title="总结本幕人物与地点，AI 生成场景画面">${ICO.spark}这一幕画面</button>
             <button class="btn btn-sm btn-ghost" id="w-continue" title="AI 续写当前章">${ICO.spark}续写</button>
             <div class="typo-wrap">
               <button class="btn btn-sm btn-ghost" id="w-typo" type="button" title="正文字体、字号与行距" aria-label="排版设置" data-i18n-skip>Aa</button>
@@ -110,6 +117,14 @@ VIEWS.write = {
             <button class="btn btn-sm btn-ghost" id="w-status">${statusText(ch.status)}</button>
             <button class="btn btn-sm btn-ghost btn-icon" id="w-more" title="更多">${ICO.flow}</button>
           </div>
+
+          <div class="w-state-drawer" id="w-state-drawer" hidden></div>
+          ${Array.isArray(ch.sceneImages) && ch.sceneImages.length ? `<div class="w-scene-gallery" id="w-scene-gallery">
+            ${ch.sceneImages.map((img, i) => `<button type="button" class="w-scene-thumb" data-w-img="${i}" title="点击查看大图">
+              <img src="${esc(img.dataUrl)}" alt="${esc(img.caption || '场景画面')}">
+              <span data-i18n-skip>${esc(img.caption || `场景 ${i + 1}`)}</span>
+            </button>`).join('')}
+          </div>` : ''}
 
           <div class="editor-scroll" id="w-scroll">
             <div class="editor-paper">
@@ -180,6 +195,59 @@ function bindWrite(box, ch) {
   $('#w-continue').onclick = () => runWriteAI('continue');
   $('#w-more').onclick = () => chapterMenu(ch);
   bindEditorTypography(box);
+
+  const wLoc = $('#w-location', box);
+  if (wLoc) {
+    wLoc.onchange = async () => {
+      const nextLoc = wLoc.value ? Number(wLoc.value) : null;
+      ch.locationId = nextLoc;
+      const saved = await dbUpdateExisting('chapters', ch.id, c => ({ ...c, locationId: nextLoc, updatedAt: now() }));
+      if (saved) Object.assign(ch, saved);
+      toast(nextLoc ? '已绑定本章发生地点' : '已取消本章地点绑定', 'ok');
+    };
+  }
+  const sceneBtn = $('#w-scene-img', box);
+  if (sceneBtn && typeof openSceneVisualizerDialog === 'function') {
+    sceneBtn.onclick = () => openSceneVisualizerDialog(ch);
+  }
+  $$('[data-w-img]', box).forEach(btn => btn.onclick = () => {
+    const img = ch.sceneImages?.[+btn.dataset.wImg];
+    if (!img) return;
+    openDialog({
+      title: `场景剧照 · ${ch.title || ''}`,
+      wide: true,
+      hideOk: true,
+      body: `<div style="display:grid;gap:12px">
+        <img src="${esc(img.dataUrl)}" alt="${esc(img.caption || '')}" style="width:100%;max-height:520px;object-fit:contain;border-radius:var(--r-md);background:var(--paper-sunk)">
+        <p class="small muted ws-prompt-preview" data-i18n-skip>${esc(img.prompt || '')}</p>
+      </div>`
+    });
+  });
+  const stateBtn = $('#w-state-card', box);
+  const stateDrawer = $('#w-state-drawer', box);
+  if (stateBtn && stateDrawer) {
+    stateBtn.onclick = () => {
+      const open = stateDrawer.hidden;
+      stateDrawer.hidden = !open;
+      if (open) {
+        const chars = S.entities.filter(e => e.kind === 'character' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e)));
+        const chNum = Number(ch.orderNum) || 1;
+        const rows = chars.map(c => typeof resolveCharacterSnapshotAtChapter === 'function'
+          ? resolveCharacterSnapshotAtChapter(c, chNum, S.entities) : null).filter(Boolean);
+        stateDrawer.innerHTML = rows.length
+          ? `<div class="sec-head" style="margin:0"><span class="sec-title">第 ${chNum} 章 · 角色状态与持有物校验卡</span><button type="button" class="btn btn-sm btn-ghost" id="w-open-world-char">在角色档案编辑</button></div>
+             ${rows.slice(0, 6).map(r => `<div class="w-state-row" data-i18n-skip>
+               <b>${esc(r.name)}</b>
+               ${r.powerRank ? `<span class="tag tag-jade">${esc(r.powerRank)}</span>` : ''}
+               ${r.locationName ? `<span class="tag tag-line">📍 ${esc(r.locationName)}</span>` : ''}
+               ${r.status ? `<span class="small muted">${esc(r.status)}</span>` : ''}
+               ${r.itemsHeld.length ? `<span class="small">持有：${esc(r.itemsHeld.map(it => it.name).join('、'))}</span>` : ''}
+             </div>`).join('')}`
+          : `<div class="small muted">尚未录入角色档案，可在「01 世界观 → 角色专属档案」完善人物数值与分章持有物。</div>`;
+        $('#w-open-world-char', stateDrawer)?.addEventListener('click', () => go('world', { tab: 'characters' }));
+      }
+    };
+  }
 
   // 状态循环
   $('#w-status').onclick = async () => {

@@ -521,6 +521,10 @@ async function buildNovelContext(novelId, taskSpec = {}) {
     const rank = contextRelevance(entity.name + ' ' + entity.description, terms);
     add('canon', 'entities', entity, `${entity.name}（${entity.kind || ''}）\n${entity.description || ''}\n属性：${JSON.stringify(state.attributes)}\n客观事实（不等于角色已知）：${JSON.stringify(state.worldFacts)}\n角色主观认知：${JSON.stringify(state.cognition)}\n关系：${JSON.stringify(state.relationships)}`, 850 + rank);
   }
+  if (typeof buildChapterStateSnapshotText === 'function') {
+    const snapshotText = buildChapterStateSnapshotText(novel, targetIndex + 1, target, records.entities.filter(isConfirmedEntity), chapters);
+    if (snapshotText) add('canon', 'novels', novel, snapshotText, 880);
+  }
   // Planning is explicitly separate from events which actually occurred.
   const planAt = Number.isInteger(taskSpec.planIndex) ? taskSpec.planIndex : targetIndex;
   const authorOutline=planningTask&&g.outlineAuthority==='user_confirmed';

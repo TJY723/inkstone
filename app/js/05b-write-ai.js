@@ -43,6 +43,12 @@ function onSelectForAI(body) {
       }
       return;
     }
+    if (b.dataset.sel === 'visualize') {
+      if (typeof openSceneVisualizerDialog === 'function') {
+        openSceneVisualizerDialog(S.chapter, _selCtx.text);
+      }
+      return;
+    }
     applySelectionAI(b.dataset.sel, _selCtx);
   });
 }

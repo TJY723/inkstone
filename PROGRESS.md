@@ -8,15 +8,27 @@
 
 - **当前阶段**：
   - **Sprint A**（Agent 改稿交互爽感升级，A0–A9）：**✅ 已完成**
-  - **Sprint B1**（商业化画风重塑、轻盈字体、去冗余聚焦、多会话选择器、文风与去 AI 味、设定生成确认流，B1–B5）：**✅ 已完成并通过全量中/英端到端验收**
+  - **Sprint B1**（商业化画风、轻盈排版、双模式分流、多会话与去 AI 味，B1–B9）：**✅ 已完成**
+  - **Inkstone 2.0 标志性产品力升级**（自由词条拼装工坊 + 可视化世界观工作室（角色专属档案/能力体系图/多风格拖拽地图/物品流转台账/人物关系网）+ Image 2.6/Seedream 视觉生图联动 + 章节上下文精准校验）：**✅ 已完成并通过全量验收**
 - **最近一次实施负责人**：Antigravity
-- **最后更新时间**：2026-12-06
+- **最后更新时间**：2026-12-09
 - **当前验证基线**：
-  - `npm run check`：**PASS**（38 scripts，无重复全局声明，所有 HTML 资源引用通过）
-  - `npm test`：**415 / 415 PASS**（0 失败；含 `agent-revision-ux.test.cjs` 与 `commercial-ux-presets-sessions.test.cjs`）
+  - `npm run check`：**PASS**（41 scripts，无重复全局声明，所有 HTML 资源引用通过）
+  - `npm test`：**419 / 419 PASS**（0 失败；含新增 `dev/tests/world-studio-mixer-image.test.cjs` 4 项核心测试与备份往返校验）
   - `node dev/agent-acceptance/run.mjs zh 1440 900`：**22 / 22 PASS**
   - `node dev/agent-acceptance/run.mjs en 1440 900`：**23 / 23 PASS**（含 `Z1` 英文界面零残留中文）
-  - **真实 Chrome 全页面实机巡检**：`总览`、`一键开书`、`专业精调`、`世界观`、`大纲`、`写作`、夜间模式全量 0 控制台报错、0 横向溢出，并已逐张人工审视实机截图。
+  - `node dev/agent-acceptance/run.mjs zh 390 844`：**22 / 22 PASS**
+  - **真实 Chrome 实机巡检**：12 画面全量 0 控制台报错、0 横向溢出，并已逐张人工审视截图。
+
+### 2026-12-09 — Inkstone 2.0 自由词条工坊 · 可视化世界观 · 视觉生图全面上线
+- **自由词条拼装工坊（`app/js/02h-story-kits.js`, `app/js/16b-view-quick.js`, `app/js/15-generation-engine.js`, `app/css/09-generation.css`）**：
+  - 新增 6 维二级分类词条混搭器（支持跨题材叠加如「极寒冰河 + 都市异能 + 消费返现系统 + 精神念力」），每个维度底部内置独立「+ 自定义词条」输入框，配齐实时故事配方栏与可折叠 18 套爆款灵感库，全量注入 `traitMixerBrief`。
+- **世界状态台账与能力体系引擎（`app/js/02j-world-ledger.js`, `app/js/01-store.js`, `app/js/02-ai.js`）**：
+  - 支持力量阶位与单位换算表、特殊设定关系网、分章节区间人物状态/数值/能力/持有物快照解析（`resolveCharacterSnapshotAtChapter`）、物品流转时间轴与唯一物品冲突检测（`resolveItemOwnershipTimeline`、`auditWorldLedgerConsistency`），并在 `buildNovelContext` 自动注入第 N 章精准世界/人物校验快照；同步升级 `BACKUP_REFERENCES` 保证备份恢复外键精确重映射。
+- **可视化世界观工作室（`app/js/06-view-world.js`, `app/js/06b-world-studio.js`, `app/css/00-tokens.css`, `app/css/12-world-studio.css`）**：
+  - 6 大子模块标签页：`设定总览`、`角色专属档案`（3:4 立绘、基础数值条+五维雷达图、时间线切面滑块、分章持有物台账）、`能力与特殊设定`（阶位对照表+可导出 SVG 关系图）、`世界舆图`（素宣古图/战术沙盘/暗夜星图/AI 绘卷 4 种风格、拖拽调整坐标、路线连通、绑定章节与角色）、`物品流转`（分章归属图+流转链路）、`人物关系网`（立绘节点与色彩连线）。
+- **AI 视觉生图与写作/大纲/总览联动（`app/js/02i-image-gen.js`, `app/js/08-view-misc.js`, `app/js/05-view-write.js`, `app/js/05b-write-ai.js`, `app/js/07-view-plan.js`, `app/js/04-view-dash.js`, `app/js/i18n-en.js`）**：
+  - 新增兼容火山方舟 Image 2.6 / Seedream 与 OpenAI `/images/generations` 的视觉生图配置与压缩弹窗（离线绝不伪造假图，支持本地图片上传fallback，密钥仅存本地 `settings['imageAi']` 绝不导出）；写作页支持章节地点绑定、「状态台账」浮层与「这一幕画面」剧照画廊；大纲与总览同步打通可视化世界入口与双语翻译。
 
 ---
 

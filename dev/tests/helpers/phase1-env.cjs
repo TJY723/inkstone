@@ -83,9 +83,13 @@ async function createPhase1Env({indexedDB = new IDBFactory()} = {}) {
   for (const file of [
     '01-store.js',
     '02c-writing-presets.js',
+    '02h-story-kits.js',
+    '02i-image-gen.js',
+    '02j-world-ledger.js',
     '03b-ai-panel.js',
     '05-view-write.js',
     '06-view-world.js',
+    '06b-world-studio.js',
     '07-view-plan.js',
     '08-view-misc.js',
     '09-app.js',

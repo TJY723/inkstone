@@ -13,12 +13,25 @@ const KINDS = [
 
 let _worldFilter = 'all';
 let _worldQuery  = '';
+let _worldTab    = 'cards'; // cards | characters | abilities | map | items | graph
+let _worldSelectedCharId = null;
+let _worldSelectedLocId  = null;
+let _worldScrubChapter   = null; // null = 最新综合状态
+let _worldMapStyle       = null;
 
 VIEWS.world = {
   title: '世界观',
 
-  render() {
+  render(opt = {}) {
     const box = $('#view-world');
+    if (opt.tab && ['cards', 'characters', 'abilities', 'map', 'items', 'graph'].includes(opt.tab)) {
+      _worldTab = opt.tab;
+    }
+    if (opt.entityId != null) {
+      const target = S.entities.find(e => e.id === Number(opt.entityId));
+      if (target?.kind === 'character') _worldSelectedCharId = target.id;
+      if (target?.kind === 'location') _worldSelectedLocId = target.id;
+    }
 
     if (!S.novel) {
       box.innerHTML = `<div class="wrap wrap-narrow">
@@ -29,51 +42,47 @@ VIEWS.world = {
       return;
     }
 
+    const charCnt = S.entities.filter(e => e.kind === 'character').length;
+    const locCnt  = S.entities.filter(e => e.kind === 'location').length;
+    const itemCnt = S.entities.filter(e => e.kind === 'item').length;
+    const tierCnt = S.novel.worldSystem?.tiers?.length || 0;
+    const tabs = [
+      { id: 'cards',      label: '设定总览',         ico: ICO.world, count: S.entities.length },
+      { id: 'characters', label: '角色专属档案',     ico: ICO.user,  count: charCnt },
+      { id: 'abilities',  label: '能力与特殊设定',   ico: ICO.scale, count: tierCnt },
+      { id: 'map',        label: '世界舆图',         ico: ICO.pin,   count: locCnt },
+      { id: 'items',      label: '物品流转',         ico: ICO.box,   count: itemCnt },
+      { id: 'graph',      label: '人物关系网',       ico: ICO.flow,  count: charCnt }
+    ];
+
+    const showAside = _worldTab === 'cards';
     box.innerHTML = `
-    <div class="split with-aside">
+    <div class="split${showAside ? ' with-aside' : ''}">
       <div style="overflow-y:auto;min-height:0">
-        <div class="wrap">
+        <div class="wrap${showAside ? '' : ' ws-studio-wrap'}">
           <div class="vhead">
-            <span class="stage-eyebrow">第 01 步 · 先立世界观与人物，再写大纲</span>
-            <h1>${ICO.world}世界观设定</h1>
-            <p>人物、地点、物品与规则共同构成这部作品的运行法则。设定越清晰，后续大纲与正文的一致性越高。</p>
+            <span class="stage-eyebrow">第 01 步 · 先搭世界地图、能力体系与角色档案，再定大纲与章节</span>
+            <h1>${ICO.world}可视化世界观工作室</h1>
+            <p>沉淀世界法则、能力阶位数值、世界舆图、角色全周期状态与物品流转；生成每章时都会据此精确校验，支持生图可视化。</p>
           </div>
 
-          <div class="ai-block" style="margin-bottom:22px">
-            <div class="ai-block-head">
-              ${ICO.spark}
-              <span>AI 定制设定</span>
-              <span class="spacer"></span>
-              <span style="font-size:12px;color:var(--ink-mute)">先确认定位与要求，预览勾选后再加入世界观</span>
-            </div>
-            <div class="chips">
-              ${KINDS.map(x => `<button class="chip" data-gen="${x.k}">${ICO.spark}生成${x.label}</button>`).join('')}
-              <button class="chip" data-gen-all style="border-color:var(--gild-line);color:var(--gild-text)">${ICO.spark}批量补全</button>
-            </div>
+          <div class="ws-tabs" role="tablist" aria-label="世界观子模块">
+            ${tabs.map(t => `<button type="button" class="ws-tab ${_worldTab === t.id ? 'on' : ''}" data-ws-tab="${t.id}" role="tab" aria-selected="${_worldTab === t.id}">
+              ${t.ico}<span>${t.label}</span>
+              <span class="ws-tab-cnt tnum">${t.count}</span>
+            </button>`).join('')}
           </div>
 
-          <div class="filters">
-            <div class="search">
-              ${ICO.search}
-              <input class="input" id="wo-q" placeholder="搜索设定名称" value="${esc(_worldQuery)}">
-            </div>
-            <div class="seg" id="wo-kinds">
-              <button class="${_worldFilter === 'all' ? 'on' : ''}" data-k="all">全部</button>
-              ${KINDS.map(x => `<button class="${_worldFilter === x.k ? 'on' : ''}" data-k="${x.k}">${x.label}</button>`).join('')}
-            </div>
-            <span class="spacer" style="flex:1"></span>
-            <button class="btn" id="wo-add">${ICO.plus}手动添加</button>
-          </div>
+          <div id="wo-studio-body"></div>
 
-          <div id="wo-grid"></div>
           ${S.entities.some(e => !isUnconfirmedEntity(e)) ? `<div class="outline-next-bar">
-            <div><b>设定已初步成型 · 下一步写故事大纲</b><p>先规划好全书节拍与分章大纲，最后再生成章节正文。</p></div>
+            <div><b>世界观已成型 · 下一步规划故事大纲</b><p>世界规则、地图地点与角色档案就位后，前往大纲页为每一节绑定发生地点。</p></div>
             <button class="btn btn-primary" id="wo-next-outline">前往第 02 步：故事大纲 ${ICO.arrow}</button>
           </div>` : ''}
         </div>
       </div>
 
-      ${aiPanel({
+      ${showAside ? aiPanel({
         title: '设定参谋',
         actions: [
           { label: '补齐缺失类别', act: 'fillgap' },
@@ -100,13 +109,54 @@ VIEWS.world = {
           <div class="hr"></div>
           <div class="sec-head"><span class="sec-title">AI 判定</span></div>
           <div class="ai-hint">${ICO.info}<span id="wo-advice"></span></div>`
-      })}
+      }) : ''}
     </div>`;
 
-  renderEntities();
-  bindWorld();
-  const nextOl = $('#wo-next-outline');
-  if (nextOl) nextOl.onclick = () => go('outline');
+    $$('[data-ws-tab]', box).forEach(btn => {
+      btn.onclick = () => {
+        _worldTab = btn.dataset.wsTab;
+        renderView('world');
+      };
+    });
+    const nextOl = $('#wo-next-outline', box);
+    if (nextOl) nextOl.onclick = () => go('outline');
+
+    const body = $('#wo-studio-body', box);
+    if (_worldTab === 'cards' || typeof WORLD_STUDIO === 'undefined') {
+      body.innerHTML = `
+        <div class="ai-block" style="margin-bottom:22px">
+          <div class="ai-block-head">
+            ${ICO.spark}
+            <span>AI 定制设定</span>
+            <span class="spacer"></span>
+            <span style="font-size:12px;color:var(--ink-mute)">先确认定位与要求，预览勾选后再加入世界观</span>
+          </div>
+          <div class="chips">
+            ${KINDS.map(x => `<button class="chip" data-gen="${x.k}">${ICO.spark}生成${x.label}</button>`).join('')}
+            <button class="chip" data-gen-all style="border-color:var(--gild-line);color:var(--gild-text)">${ICO.spark}批量补全</button>
+          </div>
+        </div>
+
+        <div class="filters">
+          <div class="search">
+            ${ICO.search}
+            <input class="input" id="wo-q" placeholder="搜索设定名称" value="${esc(_worldQuery)}">
+          </div>
+          <div class="seg" id="wo-kinds">
+            <button class="${_worldFilter === 'all' ? 'on' : ''}" data-k="all">全部</button>
+            ${KINDS.map(x => `<button class="${_worldFilter === x.k ? 'on' : ''}" data-k="${x.k}">${x.label}</button>`).join('')}
+          </div>
+          <span class="spacer" style="flex:1"></span>
+          <button class="btn" id="wo-add">${ICO.plus}手动添加</button>
+        </div>
+
+        <div id="wo-grid"></div>`;
+      renderEntities();
+      bindWorld();
+    } else {
+      WORLD_STUDIO.renderTab(body, _worldTab, opt);
+      refreshAdvice();
+    }
   }
 };
 
@@ -143,15 +193,35 @@ function renderEntities() {
     ${list.map(e => {
       const meta = KINDS.find(x => x.k === e.kind) || KINDS[0];
       const unconfirmed = typeof isUnconfirmedEntity === 'function' && isUnconfirmedEntity(e);
+      const avatar = e.portrait
+        ? `<div class="ent-avatar" data-i18n-skip><img src="${esc(e.portrait)}" alt="${esc(e.name)}"></div>`
+        : `<div class="ent-ico ${e.kind}">${meta.ico}</div>`;
+      let extraMeta = '';
+      if (e.kind === 'character' && (e.role || e.currentStatus || e.powerRank)) {
+        extraMeta = `<div class="ent-meta-pills" data-i18n-skip>
+          ${e.role ? `<span class="tag tag-line">${esc(e.role)}</span>` : ''}
+          ${e.powerRank ? `<span class="tag tag-jade">${esc(e.powerRank)}</span>` : ''}
+          ${e.currentStatus ? `<span class="tag tag-gild">${esc(e.currentStatus)}</span>` : ''}
+        </div>`;
+      } else if (e.kind === 'location') {
+        const chCnt = S.chapters.filter(c => Number(c.locationId) === e.id).length;
+        if (chCnt) extraMeta = `<div class="ent-meta-pills"><span class="tag tag-jade">关联 ${chCnt} 章</span></div>`;
+      } else if (e.kind === 'item' && typeof resolveItemOwnershipTimeline === 'function') {
+        const tl = resolveItemOwnershipTimeline(e, S.entities);
+        const cur = tl?.currentHolder(S.chapters.length || 1);
+        if (cur) extraMeta = `<div class="ent-meta-pills" data-i18n-skip><span class="tag tag-line">${esc(cur.holderName)}</span></div>`;
+      }
       return `<div class="ent ${e.aiMade ? 'ai-made' : ''}">
         <div class="ent-top">
-          <div class="ent-ico ${e.kind}">${meta.ico}</div>
+          ${avatar}
           <h4>${esc(e.name)}</h4>
           ${unconfirmed ? `<span class="tag tag-gild" data-cand-badge="${e.id}">AI · 待确认</span>` : (e.aiMade ? '<span class="tag tag-gild">AI</span>' : '')}
         </div>
+        ${extraMeta}
         <p>${esc(e.description || '（暂无描述）')}</p>
         <div class="ent-foot">
           ${unconfirmed ? `<button class="btn btn-sm" data-confirm-ent="${e.id}">确认</button>` : ''}
+          ${e.kind === 'character' ? `<button class="btn btn-sm btn-primary" data-dossier-ent="${e.id}">专属档案</button>` : ''}
           <button class="btn btn-sm" data-view-ent="${e.id}">详情</button>
           <button class="btn btn-sm btn-ai" data-ai-ent="${e.id}">${ICO.spark}扩写</button>
           <button class="btn btn-sm btn-ghost" data-del-ent="${e.id}">删除</button>
@@ -203,6 +273,12 @@ function bindEntityCards() {
     await loadNovelData();
     renderView('world');
     toast('已确认为正式设定', 'ok');
+  });
+
+  $$('[data-dossier-ent]').forEach(b => b.onclick = () => {
+    _worldSelectedCharId = +b.dataset.dossierEnt;
+    _worldTab = 'characters';
+    renderView('world');
   });
 
   $$('[data-view-ent]').forEach(b => b.onclick = () => {

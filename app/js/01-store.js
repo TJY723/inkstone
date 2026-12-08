@@ -709,6 +709,8 @@ async function createNovel(data) {
     genre: data.genre || '玄幻',
     premise: data.premise || '',
     ...(data.seed ? {generation:{seed:data.seed}} : {}),
+    ...(data.worldSystem ? {worldSystem:data.worldSystem} : {}),
+    ...(data.worldMap ? {worldMap:data.worldMap} : {}),
     createdAt: now(), updatedAt: now()
   });
   await loadNovels();
@@ -743,7 +745,7 @@ async function createChapter(data) {
   };
   for (const extraKey of [
     'origin', 'authority', 'generationKey', 'planSummary', 'actualSummary',
-    'volume', 'imported', 'isFlashback', 'flashbackTargetChapterId',
+    'volume', 'imported', 'isFlashback', 'flashbackTargetChapterId', 'locationId',
     'contentVersion', 'contentHash', 'planSyncedVersion', 'planSyncedHash',
     'summarySyncedVersion', 'summarySyncedHash', 'summaryStale', 'planDrift'
   ]) {
@@ -789,7 +791,7 @@ function queueMultiChapterWrite(chapterIds, operation) {
 const CHAPTER_META_KEYS = [
   'title', 'content', 'summary', 'status', 'orderNum', 'aiTouched',
   'origin', 'authority', 'generationKey', 'planSummary', 'actualSummary',
-  'volume', 'imported', 'isFlashback', 'flashbackTargetChapterId',
+  'volume', 'imported', 'isFlashback', 'flashbackTargetChapterId', 'locationId', 'sceneImages',
   'contentVersion', 'contentHash', 'planSyncedVersion', 'planSyncedHash',
   'summarySyncedVersion', 'summarySyncedHash', 'summaryStale', 'planDrift'
 ];

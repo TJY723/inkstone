@@ -556,11 +556,215 @@ function findStoryKit(id) {
   return STORY_KITS.find(k => k.id === id) || null;
 }
 
+/* ============================================================
+   自由词条拼装工坊（多维 2 级分类词条 + 每个维度独立自定义词条）
+   支持任意跨题材混搭：例如「末世废土 + 现代都市 + 消费返现系统 + 精神念力 + 护短大佬」
+   ============================================================ */
+const TRAIT_MIXER_DIMENSIONS = [
+  {
+    id: 'world',
+    label: '世界背景与题材混搭',
+    hint: '可跨题材多选，任意叠出你要的世界观底色',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义世界观或题材词条，如：蒸汽朋克修仙 / 丧尸校园规则怪谈…',
+    groups: [
+      { id: 'urban', label: '现代都市', subs: ['神豪暴富', '职场商战', '都市异能', '灵气复苏', '娱乐文娱', '豪门世家', '校园日常', '黑科技崛起'] },
+      { id: 'apoc', label: '末世废土', subs: ['极寒冰河', '丧尸变异', '迷雾公路求生', '高温酸雨', '废土拾荒', '海洋木筏', '全球灾变'] },
+      { id: 'xianxia', label: '玄幻修仙', subs: ['凡人修仙', '宗门争霸', '高武世界', '洪荒神话', '诸天万界', '家族修仙', '诡异修仙'] },
+      { id: 'history', label: '古代历史', subs: ['架空朝堂', '抄家流放', '科举仕途', '乱世争霸', '种田经商', '宫斗宅斗'] },
+      { id: 'scifi', label: '科幻星际', subs: ['赛博朋克', '星际机甲', '基因进化', '虚拟网游', '第四天灾'] },
+      { id: 'mystery', label: '悬疑奇幻', subs: ['无限流副本', '规则怪谈', '克苏鲁诡秘', '刑侦破案', '灵异直播', '全民御兽'] }
+    ]
+  },
+  {
+    id: 'cheat',
+    label: '金手指 / 外挂系统',
+    hint: '点开大类选细分外挂，可叠加双外挂，也可自定义规则',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义外挂词条，如：每周随机职业 / 动物语言翻译器…',
+    groups: [
+      { id: 'sys', label: '系统流', subs: ['消费返现系统', '每日情报系统', '词条掠夺系统', '签到打卡系统', '熟练度加点面板', '投资万倍返还', '家族气运系统', '人生模拟器', '人生剧本查看', '垂钓诸天', '回收万物强化', '好感度攻略系统'] },
+      { id: 'power', label: '异能与血脉', subs: ['时间暂停/回溯', '空间瞬移/切割', '精神念力', '元素掌控', '吞噬进化', '概念级法则异能', '绝对复制', '鉴定万物之眼'] },
+      { id: 'space', label: '空间与宝物', subs: ['静止囤货空间', '灵泉随身农场', '掌中洞天小世界', '随身老爷爷', '万物合成台', '神秘古镜/玉简'] },
+      { id: 'mech', label: '特殊机制', subs: ['全家读心术', '重生先知记忆', '穿书炮灰逆袭', '直播算命鉴宝', '死后无限回档', '无外挂纯智斗'] }
+    ]
+  },
+  {
+    id: 'lead',
+    label: '主角人设与开局身份',
+    hint: '把主角性格和开局处境组合起来',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义人设或身份，如：表面病弱的毒舌法医 / 退休特工外卖员…',
+    groups: [
+      { id: 'personality', label: '性格底色', subs: ['冷静腹黑', '杀伐果断', '苟道稳健', '清醒大女主', '护短大佬', '幽默老六', '疯批美人', '温和治愈'] },
+      { id: 'identity', label: '开局身份', subs: ['失业打工人', '宗门小杂役', '豪门真假千金', '穿书恶毒女配', '流放罪臣', '落魄古玩店主', '末世物流主管', '刑侦侧写师'] }
+    ]
+  },
+  {
+    id: 'hook',
+    label: '核心爽点与剧情引擎',
+    hint: '决定每一章最让读者上头的推进方式',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义爽点，如：在敌人坟头直播开盲盒 / 靠做美食征服末世…',
+    groups: [
+      { id: 'action', label: '爽点玩法', subs: ['打脸逆袭', '囤货基建', '扮猪吃虎', '迪化误解', '掉马真香', '爽快复仇', '规则破局', '拍卖捡漏', '幕后黑手', '领地种田', '学院大比', '商业降维打击', '群像燃战', '温馨治愈'] }
+    ]
+  },
+  {
+    id: 'romance',
+    label: '感情线与人际羁绊',
+    hint: '决定人物之间的情感张力与关系走向',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义感情线，如：青梅竹马黑化重逢 / 全员友情无暧昧…',
+    groups: [
+      { id: 'rel', label: '情感搭配', subs: ['无CP搞事业', '单女主甜宠', '双强拉扯', '先婚后爱', '追妻火葬场', '慢热暗恋', '团宠亲情', '群像羁绊', '多女主修罗场'] }
+    ]
+  },
+  {
+    id: 'style',
+    label: '文风与额外规则',
+    hint: '补充忌讳、叙事口径或世界硬约束',
+    multi: true,
+    allowCustom: true,
+    customPlaceholder: '输入自定义写法约束，如：主角绝不圣母 / 每章必有真实数值变化…',
+    groups: [
+      { id: 'craft', label: '叙事偏好', subs: ['开篇三百字进冲突', '强数值反馈', '重细节推理', '群像群聊感', '反派有脑不降智', '少说教多行动'] }
+    ]
+  }
+];
+
+function _splitTraits(text) {
+  return String(text || '').split(/[、,，\n;；]+/).map(s => s.trim()).filter(Boolean);
+}
+
+function normalizeTraitMix(raw, fallbackTags = {}) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const hasAnySrc = TRAIT_MIXER_DIMENSIONS.some(d =>
+    (Array.isArray(src[d.id]) && src[d.id].length) || (Array.isArray(src[d.id + 'Custom']) && src[d.id + 'Custom'].length)
+  );
+  const uniq = arr => [...new Set((Array.isArray(arr) ? arr : []).map(s => String(s || '').trim()).filter(Boolean))];
+  const out = {};
+  for (const d of TRAIT_MIXER_DIMENSIONS) {
+    out[d.id] = uniq(src[d.id]);
+    out[d.id + 'Custom'] = uniq(src[d.id + 'Custom']);
+  }
+  if (!hasAnySrc && fallbackTags && typeof fallbackTags === 'object') {
+    const genreMap = {
+      urban: '神豪暴富', scifi: '末世废土', xianxia: '凡人修仙', xuanhuan: '高武世界',
+      'ancient-romance': '抄家流放', 'modern-romance': '豪门世家', quick: '穿书', game: '迷雾公路求生',
+      beast: '全民御兽', spy: '刑侦破案', history: '乱世争霸'
+    };
+    const worldSeeds = [...(Array.isArray(fallbackTags.subs) ? fallbackTags.subs : [])];
+    if (genreMap[fallbackTags.genre]) worldSeeds.unshift(genreMap[fallbackTags.genre]);
+    out.world = uniq(worldSeeds);
+    const cheatMap = {
+      '系统面板': '熟练度加点面板', '每日情报': '每日情报系统', '空间囤货': '静止囤货空间',
+      '重生记忆': '重生先知记忆', '全家读心': '全家读心术', '词条合成': '词条掠夺系统', '签到无敌': '签到打卡系统'
+    };
+    out.cheat = uniq((Array.isArray(fallbackTags.cheat) ? fallbackTags.cheat : []).map(c => cheatMap[c] || c));
+    out.lead = uniq(fallbackTags.lead);
+    out.hook = uniq(_splitTraits(fallbackTags.custom));
+    out.romance = fallbackTags.romance ? uniq([fallbackTags.romance]) : [];
+  }
+  return out;
+}
+
+function toggleTraitInMix(rawMix, dimId, label) {
+  const mix = normalizeTraitMix(rawMix);
+  if (!Object.prototype.hasOwnProperty.call(mix, dimId)) return mix;
+  const val = String(label || '').trim();
+  if (!val) return mix;
+  const list = [...mix[dimId]];
+  const idx = list.indexOf(val);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.push(val);
+  return { ...mix, [dimId]: list };
+}
+
+function addCustomTraitToMix(rawMix, dimId, rawText) {
+  const mix = normalizeTraitMix(rawMix);
+  const customKey = dimId + 'Custom';
+  if (!Object.prototype.hasOwnProperty.call(mix, customKey)) return mix;
+  const items = _splitTraits(rawText);
+  if (!items.length) return mix;
+  const next = [...mix[customKey]];
+  for (const item of items) if (!next.includes(item)) next.push(item);
+  return { ...mix, [customKey]: next };
+}
+
+function removeCustomTraitFromMix(rawMix, dimId, label) {
+  const mix = normalizeTraitMix(rawMix);
+  const customKey = dimId + 'Custom';
+  if (!Object.prototype.hasOwnProperty.call(mix, customKey)) return mix;
+  return { ...mix, [customKey]: mix[customKey].filter(x => x !== label) };
+}
+
+function traitMixerSummaryChips(rawMix, fallbackTags) {
+  const mix = normalizeTraitMix(rawMix, fallbackTags);
+  const chips = [];
+  for (const dim of TRAIT_MIXER_DIMENSIONS) {
+    for (const label of mix[dim.id]) chips.push({ dimId: dim.id, dimLabel: dim.label, label, custom: false });
+    for (const label of mix[dim.id + 'Custom']) chips.push({ dimId: dim.id, dimLabel: dim.label, label, custom: true });
+  }
+  return chips;
+}
+
+function traitMixerBrief(g = {}) {
+  const mix = normalizeTraitMix(g.traitMix, g.tags);
+  const lines = [];
+  for (const dim of TRAIT_MIXER_DIMENSIONS) {
+    const built = mix[dim.id] || [];
+    const custom = mix[dim.id + 'Custom'] || [];
+    if (!built.length && !custom.length) continue;
+    const parts = [
+      ...built,
+      ...custom.map(x => `${x}（自定义词条）`)
+    ];
+    lines.push(`- ${dim.label}：${parts.join('、')}`);
+  }
+  if (!lines.length) return '';
+  return `【作者自由拼装词条配方（高优先级混搭设定，严禁遗漏任一选定词条与自定义词条）】\n${lines.join('\n')}`;
+}
+
+function _mixFromKit(kit) {
+  const t = kit?.preset?.tags || {};
+  const cheatMap = {
+    '系统面板': '熟练度加点面板', '每日情报': '每日情报系统', '空间囤货': '静止囤货空间',
+    '重生记忆': '重生先知记忆', '全家读心': '全家读心术', '词条合成': '词条掠夺系统',
+    '签到无敌': '签到打卡系统', '直播玄学': '直播算命鉴宝'
+  };
+  return normalizeTraitMix({
+    world: [...(t.subs || [])],
+    cheat: (t.cheat || []).map(x => cheatMap[x] || x),
+    lead: [...(t.lead || [])],
+    hook: _splitTraits(t.custom),
+    romance: t.romance ? [t.romance] : []
+  }, t);
+}
+
 function applyStoryKitToGeneration(kit, current = {}, seedIndex = 0) {
   if (!kit || !kit.preset) return { ...current };
   const p = kit.preset;
   const seeds = Array.isArray(kit.seeds) && kit.seeds.length ? kit.seeds : [''];
   const idx = ((Number(seedIndex) || 0) % seeds.length + seeds.length) % seeds.length;
+  const nextTags = {
+    genre: p.tags?.genre || '',
+    subs: [...(p.tags?.subs || [])],
+    lead: [...(p.tags?.lead || [])],
+    romance: p.tags?.romance || '',
+    cheat: [...(p.tags?.cheat || [])],
+    tone: p.tags?.tone || '',
+    platform: p.tags?.platform || '',
+    dialog: p.tags?.dialog || '',
+    tropes: [...(p.tags?.tropes || [])],
+    author: p.tags?.author || '',
+    custom: p.tags?.custom || ''
+  };
   return {
     ...current,
     kitId: kit.id,
@@ -575,32 +779,31 @@ function applyStoryKitToGeneration(kit, current = {}, seedIndex = 0) {
     chapterCount: p.chapterCount || 12,
     chapterWords: p.chapterWords || 2400,
     instructions: p.instructions || '',
-    tags: {
-      genre: p.tags?.genre || '',
-      subs: [...(p.tags?.subs || [])],
-      lead: [...(p.tags?.lead || [])],
-      romance: p.tags?.romance || '',
-      cheat: [...(p.tags?.cheat || [])],
-      tone: p.tags?.tone || '',
-      platform: p.tags?.platform || '',
-      dialog: p.tags?.dialog || '',
-      tropes: [...(p.tags?.tropes || [])],
-      author: p.tags?.author || '',
-      custom: p.tags?.custom || ''
-    }
+    tags: nextTags,
+    traitMix: _mixFromKit(kit)
   };
 }
 
-/* 根据用户在快捷捏书面板勾选的选项，自动拼出可直接生成大纲的一句话故事定位 */
+/* 根据用户在自由词条拼装工坊选好的词条（含自定义词条），自动拼出可直接生成设定与大纲的一句话故事定位 */
 function buildQuickSeedFromOptions(g = {}) {
   const t = g.tags || {};
+  const mix = normalizeTraitMix(g.traitMix, t);
   const kit = findStoryKit(g.kitId);
-  const genreLabel = (typeof tagGenre === 'function' && tagGenre(g)?.label) || kit?.preset?.genre || '都市脑洞';
-  const leads = (t.lead || []).slice(0, 2).join('、') || '逆袭主角';
-  const cheats = (t.cheat || []).slice(0, 2).join('、');
-  const romance = t.romance && t.romance !== '无CP搞事业' ? `，感情线走「${t.romance}」` : '，专注搞事业升级';
-  const hooks = String(t.custom || '').split(/[、,，\s]+/).filter(Boolean).slice(0, 3).join('、');
-  const cheatPart = cheats && cheats !== '无外挂纯智斗' ? `，开局意外获得「${cheats}」` : '，不靠外挂全凭脑子破局';
-  const hookPart = hooks ? `；核心看点围绕「${hooks}」层层推进。` : '；开篇直入高能冲突，步步爽快推进。';
-  return `一部「${genreLabel}」题材作品：主角性格偏「${leads}」${cheatPart}${romance}${hookPart}`;
+  const worldAll = [...mix.world, ...mix.worldCustom];
+  const genreLabel = worldAll.length
+    ? worldAll.join(' + ')
+    : ((typeof tagGenre === 'function' && tagGenre(g)?.label) || kit?.preset?.genre || '都市脑洞');
+  const leads = [...mix.lead, ...mix.leadCustom, ...(t.lead || [])].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4).join('、') || '逆袭主角';
+  const cheats = [...mix.cheat, ...mix.cheatCustom].filter((v, i, a) => a.indexOf(v) === i);
+  const romAll = [...mix.romance, ...mix.romanceCustom];
+  const romVal = romAll.length ? romAll.join('、') : (t.romance || '');
+  const romance = romVal && romVal !== '无CP搞事业' ? `，感情线走「${romVal}」` : '，专注搞事业升级';
+  const hooks = [...mix.hook, ...mix.hookCustom].filter((v, i, a) => a.indexOf(v) === i).slice(0, 4).join('、');
+  const styleNotes = [...mix.style, ...mix.styleCustom].join('、');
+  const cheatPart = cheats.length && !(cheats.length === 1 && cheats[0] === '无外挂纯智斗')
+    ? `，开局绑定「${cheats.join(' + ')}」`
+    : '，不靠外挂全凭脑子破局';
+  const hookPart = hooks ? `；核心看点围绕「${hooks}」层层推进` : '；开篇直入高能冲突，步步爽快推进';
+  const stylePart = styleNotes ? `（特别要求：${styleNotes}）。` : '。';
+  return `一部「${genreLabel}」跨界融合作品：主角性格与定位为「${leads}」${cheatPart}${romance}${hookPart}${stylePart}`;
 }

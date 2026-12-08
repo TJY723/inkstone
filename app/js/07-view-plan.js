@@ -53,11 +53,13 @@ VIEWS.outline = {
               <span style="font-size:12px;color:var(--ink-mute)" class="tnum">${done} / ${S.outline.length} 已落笔</span>
             </div>
             <div class="outline" id="ol-list">
-              ${S.outline.map((o, i) => `
+              ${S.outline.map((o, i) => {
+                const loc = o.locationId ? S.entities.find(e => e.id === Number(o.locationId)) : null;
+                return `
                 <div class="node ${o.status === 'done' ? 'done' : ''}">
                   <div class="node-num">${i + 1}</div>
                   <div class="node-body">
-                    <h4 data-i18n-skip>${esc(o.title)}</h4>
+                    <h4 data-i18n-skip>${esc(o.title)}${loc ? ` <span class="tag tag-jade" style="font-size:11.5px;margin-left:6px">📍 ${esc(loc.name)}</span>` : ''}</h4>
                     <p data-i18n-skip>${esc(o.summary || '')}</p>
                   </div>
                   <div class="node-status" style="display:flex;gap:6px;align-items:flex-start">
@@ -68,7 +70,8 @@ VIEWS.outline = {
                     <button class="btn btn-sm btn-ai" data-ol-ch="${o.id}">${ICO.spark}写这章</button>
                     <button class="btn btn-sm btn-ghost" data-ol-del="${o.id}">删</button>
                   </div>
-                </div>`).join('')}
+                </div>`;
+              }).join('')}
             </div>
             <div class="outline-next-bar">
               <div><b>大纲已就绪 · 第 03 步生成章节</b><p>确认或微调完每一节的情节后，可以按大纲批量建立章节，或前往创作流程逐章生成正文。</p></div>
@@ -172,19 +175,21 @@ function bindOutline() {
 function editOutlineNode(node){
  if(!S.novel)return;
  const novelId=S.novel.id;
- openDialog({title:node?'编辑结构节点':'添加结构节点',okText:'保存',body:`<label class="label" for="ol-edit-title">标题</label><input class="input" id="ol-edit-title" value="${esc(node?.title||'')}"><label class="label flow-label-gap" for="ol-edit-summary">情节、人物选择与发展方向</label><textarea class="textarea" id="ol-edit-summary" rows="8">${esc(node?.summary||'')}</textarea><div class="assistant-actions"><button class="btn btn-ai" data-ai-edit="ol-edit-summary">${ICO.spark}按要求修改 / 加入方向</button></div>`,onOk:async()=>{
-  const title=dv('#ol-edit-title'),summary=dv('#ol-edit-summary');
+ const locs=S.entities.filter(e=>e.kind==='location'&&(typeof isUnconfirmedEntity!=='function'||!isUnconfirmedEntity(e)));
+ openDialog({title:node?'编辑结构节点':'添加结构节点',okText:'保存',body:`<label class="label" for="ol-edit-title">标题</label><input class="input" id="ol-edit-title" value="${esc(node?.title||'')}"><label class="label flow-label-gap" for="ol-edit-loc">发生地点（绑定世界舆图）</label><select class="select" id="ol-edit-loc"><option value="">未绑定地点</option>${locs.map(l=>`<option value="${l.id}" ${Number(node?.locationId)===l.id?'selected':''} data-i18n-skip>${esc(l.name)}</option>`).join('')}</select><label class="label flow-label-gap" for="ol-edit-summary">情节、人物选择与发展方向</label><textarea class="textarea" id="ol-edit-summary" rows="8">${esc(node?.summary||'')}</textarea><div class="assistant-actions"><button class="btn btn-ai" data-ai-edit="ol-edit-summary">${ICO.spark}按要求修改 / 加入方向</button></div>`,onOk:async()=>{
+  const title=dv('#ol-edit-title'),summary=dv('#ol-edit-summary'),locationId=dv('#ol-edit-loc')?Number(dv('#ol-edit-loc')):null;
   if(!title||!summary){toast('请填写标题和情节内容。','err');return false;}
   try{
    const current=node?await dbGet('outline',node.id):null;
    if(node&&!current)throw new Error('该节点已被删除，请关闭后重新选择。');
    if(current?.generationKey&&typeof syncChapterPlan==='function'){
-    await syncChapterPlan(novelId,current.generationKey,{title,summary},{syncChapterTitle:true});
+    await syncChapterPlan(novelId,current.generationKey,{title,summary,locationId},{syncChapterTitle:true});
+    if(current.id)await dbUpdateExisting('outline',current.id,o=>({...o,locationId}));
    }else{
     const rows=await dbBy('outline','novelId',novelId);
-    const data={...(current||{}),novelId,title,summary,level:current?.level||(node?undefined:'beat'),orderNum:current?.orderNum||Math.max(0,...rows.map(o=>o.orderNum||0))+1,status:current?.status||'pending',updatedAt:now()};
+    const data={...(current||{}),novelId,title,summary,locationId,level:current?.level||(node?undefined:'beat'),orderNum:current?.orderNum||Math.max(0,...rows.map(o=>o.orderNum||0))+1,status:current?.status||'pending',updatedAt:now()};
     if(current)await dbPut('outline',data);else await dbAdd('outline',{...data,createdAt:now()});
-    if(current?.generationKey&&typeof GEN!=='undefined')await GEN.save(novelId,g=>({chapters:g.chapters.map(c=>c.key===current.generationKey?{...c,title,summary}:c)}));
+    if(current?.generationKey&&typeof GEN!=='undefined')await GEN.save(novelId,g=>({chapters:g.chapters.map(c=>c.key===current.generationKey?{...c,title,summary,locationId}:c)}));
    }
    if(S.novel?.id===novelId){const n=await dbGet('novels',novelId);S.novel=n;await loadNovelData();renderView('outline');}
    toast('结构节点已保存。','ok');
@@ -462,7 +467,7 @@ function commitOutlineChapter(node, text, expectedChapter) {
             novels.put({ ...novel,...(generation ? {generation} : {}), updatedAt: now() });
           };
           if (!ch) {
-            const add = chapters.add(chapterContentPatch(null,content,{ novelId, title: node.title, summary: '',generationKey:node.generationKey,planSummary:node.summary || '',origin:'ai_generated',authority:'ai_draft',
+            const add = chapters.add(chapterContentPatch(null,content,{ novelId, title: node.title, summary: '',generationKey:node.generationKey,planSummary:node.summary || '',locationId:node.locationId ?? null,origin:'ai_generated',authority:'ai_draft',
               orderNum: Math.max(0, ...list.result.map(c => Number(c.orderNum) || 0)) + 1, status: 'writing', aiTouched: true, createdAt: now() }));
             add.onsuccess = () => { revisions.add({ novelId, chapterId: add.result, content, wordCount: wordCount(content), at: now() }); finish(add.result); };
           } else {
@@ -499,7 +504,7 @@ function outlineToChapters() {
     `将新建 ${missing.length} 个空章节，标题取自结构节点。确定继续？`,
     async () => {
       for (const o of missing) {
-        const chapterId = await createChapter({ novelId, title: o.title,generationKey:o.generationKey,planSummary:o.summary || '' });
+        const chapterId = await createChapter({ novelId, title: o.title,generationKey:o.generationKey,planSummary:o.summary || '',locationId:o.locationId ?? null });
         if (o.generationKey) await syncChapterPlan(novelId,o.generationKey,{chapterId});
         else await dbPut('outline',{...o,chapterId},{existingOnly:true});
       }

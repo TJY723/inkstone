@@ -891,8 +891,11 @@ async function runReview(kind,opts={}) {
       if (S.novel?.id !== novelId || S.view !== 'review') return;
       _reviewRemoteReports.delete(novelId);
       _reviewIssues = genReview({ content, entities });
-      if (kind === 'review-char') _reviewIssues = _reviewIssues.filter(i => /人物|名字|称谓|口吻/.test(i.title + i.desc));
-      if (kind === 'review-rule') _reviewIssues = _reviewIssues.filter(i => /规则|设定|越界|体系/.test(i.title + i.desc));
+      if (typeof auditWorldLedgerConsistency === 'function') {
+        _reviewIssues = [...auditWorldLedgerConsistency(S.novel, S.entities, S.chapters), ..._reviewIssues];
+      }
+      if (kind === 'review-char') _reviewIssues = _reviewIssues.filter(i => /人物|名字|称谓|口吻|角色/.test(i.title + i.desc));
+      if (kind === 'review-rule') _reviewIssues = _reviewIssues.filter(i => /规则|设定|越界|体系|物品|地图/.test(i.title + i.desc));
       if (kind === 'review-pace') _reviewIssues = _reviewIssues.filter(i => /节奏|段落|信息|篇幅/.test(i.title + i.desc));
       _reviewDone = true;
       body.innerHTML = renderIssues(_reviewIssues);
@@ -1224,6 +1227,56 @@ VIEWS.settings = {
             <button class="btn btn-primary" id="ai-save" style="width:100%;margin-top:14px">${ICO.save}保存 AI 设置</button>
           </div>
 
+          <div class="sec-head"><span class="sec-title">视觉生图引擎（Image 2.6 / Seedream / 兼容接口）</span></div>
+          <div class="card" style="padding:16px;margin-bottom:22px" id="img-settings-card">
+            <div class="set-row">
+              <div class="set-txt">
+                <b>启用 AI 场景与角色生图</b>
+                <span>用于角色专属立绘、世界舆图绘卷以及「这一幕的画面」剧照生成；仅保存于本机浏览器，不随备份导出。</span>
+              </div>
+              <div class="sw ${typeof IMAGE_AI !== 'undefined' && IMAGE_AI.cfg.provider === 'openai-compatible' ? 'on' : ''}" id="img-on-sw"></div>
+            </div>
+            <div id="img-remote-fields" style="display:${typeof IMAGE_AI !== 'undefined' && IMAGE_AI.cfg.provider === 'openai-compatible' ? 'block' : 'none'};padding-top:10px">
+              <div class="preset-head">
+                <span class="sec-title">生图服务商预设</span>
+              </div>
+              <div class="preset-grid">
+                ${(typeof IMAGE_AI_PRESETS !== 'undefined' ? IMAGE_AI_PRESETS : []).map(p => `
+                  <button type="button" class="preset ${(IMAGE_AI.cfg.preset === p.k) ? 'on' : ''}" data-img-preset="${esc(p.k)}" title="${esc(p.note)}">
+                    <b>${esc(p.label)}</b>
+                    <span>${esc(p.model)}</span>
+                  </button>`).join('')}
+              </div>
+              <div class="field" style="margin-top:10px">
+                <label class="label" for="img-endpoint">生图接口地址（/images/generations）</label>
+                <input class="input" id="img-endpoint" value="${esc(typeof IMAGE_AI !== 'undefined' ? (IMAGE_AI.cfg.endpoint || '') : '')}" placeholder="https://ark.cn-beijing.volces.com/api/v3/images/generations">
+              </div>
+              <div class="row" style="gap:10px">
+                <div class="field" style="flex:1">
+                  <label class="label" for="img-model">生图模型名 / 接入点 ID</label>
+                  <input class="input" id="img-model" value="${esc(typeof IMAGE_AI !== 'undefined' ? (IMAGE_AI.cfg.model || '') : '')}" placeholder="例：doubao-seedream-3-0-t2i-250415 / image-2.6 / ep-...">
+                </div>
+                <div class="field" style="width:180px">
+                  <label class="label" for="img-size">默认画幅</label>
+                  <select class="select" id="img-size">
+                    <option value="1024x1024" ${typeof IMAGE_AI !== 'undefined' && IMAGE_AI.cfg.size === '1024x1024' ? 'selected' : ''}>1:1 方形</option>
+                    <option value="768x1024" ${typeof IMAGE_AI !== 'undefined' && IMAGE_AI.cfg.size === '768x1024' ? 'selected' : ''}>3:4 立绘</option>
+                    <option value="1280x720" ${typeof IMAGE_AI !== 'undefined' && IMAGE_AI.cfg.size === '1280x720' ? 'selected' : ''}>16:9 剧照</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label class="label" for="img-key">生图 API Key</label>
+                <input class="input" id="img-key" type="password" value="${esc(typeof IMAGE_AI !== 'undefined' ? (IMAGE_AI.cfg.apiKey || '') : '')}" placeholder="sk-... / 方舟 API Key">
+              </div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn-ai" id="img-test">${ICO.spark}测试生图连接</button>
+                <span class="small muted" id="img-test-status"></span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="img-save" style="width:100%;margin-top:14px">${ICO.save}保存生图设置</button>
+          </div>
+
           <div class="sec-head"><span class="sec-title">创作智能体</span></div>
           <div class="card card-pad-sm card-gap">
             <div class="set-row">
@@ -1498,11 +1551,68 @@ function bindSettings() {
         toast('数据已清空', 'ok');
       }, '永久清空', 5000);
   };
+
+  /* 视觉生图引擎设置绑定 */
+  const imgSw = $('#img-on-sw');
+  const imgFields = $('#img-remote-fields');
+  if (imgSw && imgFields) {
+    imgSw.onclick = () => {
+      imgSw.classList.toggle('on');
+      imgFields.style.display = imgSw.classList.contains('on') ? 'block' : 'none';
+    };
+  }
+  $$('[data-img-preset]').forEach(b => b.onclick = () => {
+    const p = (typeof IMAGE_AI_PRESETS !== 'undefined' ? IMAGE_AI_PRESETS : []).find(x => x.k === b.dataset.imgPreset);
+    if (!p) return;
+    if (imgSw && !imgSw.classList.contains('on')) { imgSw.classList.add('on'); if (imgFields) imgFields.style.display = 'block'; }
+    $('#img-endpoint').value = p.endpoint;
+    $('#img-model').value = p.model;
+    $$('[data-img-preset]').forEach(x => x.classList.toggle('on', x === b));
+    toast(`已填入 ${p.label}，补充 Key 后点击保存`, 'ok');
+  });
+  const readImgCfg = () => ({
+    provider: imgSw?.classList.contains('on') ? 'openai-compatible' : 'none',
+    preset: $('[data-img-preset].on')?.dataset.imgPreset || (typeof IMAGE_AI !== 'undefined' ? IMAGE_AI.cfg.preset : 'seedream'),
+    endpoint: dv('#img-endpoint'),
+    model: dv('#img-model'),
+    apiKey: dv('#img-key'),
+    size: dv('#img-size') || '1024x1024',
+    stylePrefix: typeof IMAGE_AI !== 'undefined' ? IMAGE_AI.cfg.stylePrefix : ''
+  });
+  const imgSave = $('#img-save');
+  if (imgSave && typeof imageAiSaveCfg === 'function') {
+    imgSave.onclick = async () => {
+      try {
+        await imageAiSaveCfg(readImgCfg());
+        toast('生图设置已保存', 'ok');
+        renderView('settings');
+      } catch (e) { toast(e.message, 'err'); }
+    };
+  }
+  const imgTest = $('#img-test');
+  if (imgTest && typeof aiGenerateImage === 'function') {
+    imgTest.onclick = async () => {
+      const cfg = { ...readImgCfg(), provider: 'openai-compatible' };
+      const st = $('#img-test-status');
+      imgTest.disabled = true;
+      if (st) st.textContent = '正在发送测试生图请求…';
+      try {
+        const res = await aiGenerateImage({ prompt: '一枚温润古铜色砚台置于素宣纸上，柔和窗光，极简摄影' }, cfg);
+        if (st) st.textContent = '生图接口连通成功！';
+        if (res?.dataUrl) toast('生图接口测试成功', 'ok');
+      } catch (e) {
+        if (st) st.textContent = '测试失败：' + (e.message || e);
+        toast(e.message || '测试失败', 'err');
+      } finally {
+        imgTest.disabled = false;
+      }
+    };
+  }
 }
 
 /* 导入始终恢复为独立作品；数字 ID 只在原数据库内有意义。 */
 const BACKUP_TABLES = ['novels', 'chapters', 'entities', 'notes', 'outline', 'prompts', 'revisions', 'drafts', 'ideas', 'timeline'];
-const BACKUP_REFERENCES = { novelId: 'novels', chapterId: 'chapters', sourceChapterId: 'chapters', flashbackTargetChapterId: 'chapters', entityId: 'entities', targetEntityId:'entities', noteId: 'notes',
+const BACKUP_REFERENCES = { novelId: 'novels', chapterId: 'chapters', sourceChapterId: 'chapters', flashbackTargetChapterId: 'chapters', entityId: 'entities', targetEntityId:'entities', locationId: 'entities', holderEntityId: 'entities', itemEntityId: 'entities', fromLocationId: 'entities', toLocationId: 'entities', noteId: 'notes',
   outlineId: 'outline', draftId: 'drafts', revisionId: 'revisions', timelineId: 'timeline', compositionKey: 'drafts' };
 
 function backupReferenceId(key, value) {

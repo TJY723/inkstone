@@ -562,7 +562,157 @@
   .qk-opt-row { grid-template-columns: 1fr; gap: 10px; }
   .qk-rhythm-grid { grid-template-columns: 1fr; }
   .qk-scales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qk-mixer-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .qk-scales { grid-template-columns: 1fr; }
 }
+
+/* ---------- 自由词条拼装工坊 ---------- */
+.qk-recipe-card {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl);
+  background: var(--paper-raised);
+  padding: 20px 24px;
+  display: grid;
+  gap: 14px;
+  box-shadow: var(--sh-2);
+}
+.qk-recipe-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.qk-recipe-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.qk-recipe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.qk-recipe-badge svg { width: 16px; height: 16px; color: var(--gild); }
+.qk-recipe-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.qk-recipe-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line);
+  background: var(--paper-hi2);
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+  transition: border-color var(--fast), background-color var(--fast);
+}
+.qk-recipe-pill:hover { border-color: var(--clay-line); background: var(--clay-pale); }
+.qk-recipe-pill.custom { border-color: var(--gild-line); background: var(--gild-pale); color: var(--gild-text); }
+.qk-recipe-dim {
+  font-size: 11.5px;
+  color: var(--ink-mute);
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--paper-sunk);
+}
+.qk-custom-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--gild-mid);
+  color: var(--gild-text);
+}
+.qk-pill-x { font-weight: 700; opacity: .65; margin-left: 2px; }
+.qk-recipe-empty { font-size: 14.5px; color: var(--ink-mute); line-height: 1.75; }
+
+.qk-kits-drawer {
+  padding: 24px 28px;
+  border-radius: var(--r-xl);
+  border: 1px dashed var(--line-strong);
+  background: var(--paper-hi3);
+}
+
+.qk-mixer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.qk-dim-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--paper-raised);
+  padding: 22px 24px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.qk-dim-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.qk-dim-head h3 { font-family: var(--font-serif); font-size: 18.5px; font-weight: 500; color: var(--ink); }
+.qk-dim-head p { font-size: 13.5px; color: var(--ink-mute); margin-top: 3px; line-height: 1.55; }
+
+.qk-group-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.qk-group-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--fast), background-color var(--fast), color var(--fast);
+}
+.qk-group-tab:hover { border-color: var(--line-strong); color: var(--ink); }
+.qk-group-tab.open { border-color: var(--jade); background: var(--jade-pale); color: var(--jade-ink); }
+.qk-group-cnt {
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--jade);
+  color: var(--paper-hi);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+
+.qk-group-panels { display: grid; gap: 12px; }
+.qk-sub-tray {
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--paper-hi3);
+  border: 1px solid var(--line-soft);
+  display: grid;
+  gap: 9px;
+}
+.qk-sub-label { font-size: 12.5px; font-weight: 550; color: var(--ink-mute); letter-spacing: .02em; }
+.qk-custom-list { display: grid; gap: 8px; padding-top: 4px; }
+.qk-pill.custom.on {
+  background: var(--gild-pale);
+  border-color: var(--gild-line);
+  color: var(--gild-text);
+}
+.qk-custom-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  margin-top: auto;
+}
+.qk-custom-input { flex: 1; min-width: 0; font-size: 14px; }

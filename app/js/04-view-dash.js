@@ -56,6 +56,37 @@ VIEWS.dash = {
         </button>`).join('')}
       </section>
 
+      <section aria-label="可视化世界档案">
+        <div class="sec-head" style="margin-bottom:10px">
+          <h2 class="sec-title">可视化世界档案 · 角色 / 舆图 / 能力 / 物品</h2>
+          <button class="btn btn-sm btn-ghost" data-dash-view="world">进入工作室 ${ICO.arrow}</button>
+        </div>
+        <div class="dash-studio-grid">
+          <button type="button" class="dash-studio-card" data-dash-world="characters">
+            <div class="dash-studio-head"><span>角色专属档案</span>${ICO.user}</div>
+            <b>${confirmedEnts.filter(e => e.kind === 'character').length} 位角色</b>
+            <div class="dash-studio-avatars" data-i18n-skip>
+              ${characters.length ? characters.map(c => `<div class="ent-avatar">${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : esc((c.name || '?')[0])}</div>`).join('') : '<span class="small muted">立绘 / 数值 / 时间段持有</span>'}
+            </div>
+          </button>
+          <button type="button" class="dash-studio-card" data-dash-world="map">
+            <div class="dash-studio-head"><span>世界舆图</span>${ICO.pin}</div>
+            <b>${confirmedEnts.filter(e => e.kind === 'location').length} 处地点</b>
+            <span class="small muted">已绑定 ${S.chapters.filter(c => c.locationId).length} 章发生地</span>
+          </button>
+          <button type="button" class="dash-studio-card" data-dash-world="abilities">
+            <div class="dash-studio-head"><span>能力与特殊设定图</span>${ICO.scale}</div>
+            <b>${novel.worldSystem?.tiers?.length || 0} 阶体系</b>
+            <span class="small muted" data-i18n-skip>${esc(novel.worldSystem?.name || '战力阶位 / 单位换算 / 关系网')}</span>
+          </button>
+          <button type="button" class="dash-studio-card" data-dash-world="items">
+            <div class="dash-studio-head"><span>物品流转与关系网</span>${ICO.box}</div>
+            <b>${confirmedEnts.filter(e => e.kind === 'item').length} 件器物</b>
+            <span class="small muted">分章归属链 / 防冲突校验</span>
+          </button>
+        </div>
+      </section>
+
       ${hasProse && current ? `<section class="card dash-reading"><div class="sec-head"><h2 class="sec-title">上次写到</h2>
         <button class="btn btn-sm btn-ghost" data-open-ch="${current.id}">打开章节 ${ICO.arrow}</button></div>
         <h3 data-i18n-skip>${esc(current.title)}</h3>
@@ -92,6 +123,7 @@ VIEWS.dash = {
     $('#d-first-ch').onclick = () => (hasOutline && !S.chapters.length) ? go('outline') : chapterDialog();
     $('#d-delete').onclick = () => confirmTrashNovel(novel);
     $$('[data-dash-view]',box).forEach(button=>button.onclick=()=>go(button.dataset.dashView));
+    $$('[data-dash-world]',box).forEach(button=>button.onclick=()=>go('world',{tab:button.dataset.dashWorld}));
     $$('[data-open-ch]',box).forEach(button=>button.onclick=()=>{
       const chapter=S.chapters.find(ch=>ch.id===Number(button.dataset.openCh));
       if (chapter) { S.chapter=chapter;go('write'); }

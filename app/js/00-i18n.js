@@ -28,7 +28,7 @@ const I18N = (() => {
     '.assistant-stream', '.flow-partial', '.ns-title', '.dash-hero h1', '.dash-hero p',
     '.novel h3', '.novel-desc', '.ent h4', '.ent p', '.chap-t', '.tag-cloud', '.imp-ent b', '.imp-ent-d',
     '.ar-original', '.map-canvas', '.outline .node-body p', '.recent-list .node-body h4', '.draft-head b',
-    '.issue-body p', '#flow-text', '.flow-chapter .input'
+    '.issue-body p', '#flow-text', '.flow-chapter .input', '.ws-user-text', '.ws-prompt-preview', '.qk-custom-pill-txt'
   ].join(',');
   /* 混有作者内容（章节名、作品名）的位置：只做整句 / 句式匹配，不做逐段替换 */
   const EXACT_ONLY = '.cmdk-label, .node-body h4, .ag-step-txt b, .kv, option';

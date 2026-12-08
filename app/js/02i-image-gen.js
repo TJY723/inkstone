@@ -1,0 +1,429 @@
+/* ============================================================
+   02i — AI 视觉生图引擎（Image 2.6 / Seedream / OpenAI 兼容接口）
+   - 独立凭据存放在本地 IndexedDB settings['imageAi']，永不随作品备份导出
+   - 离线或未配置时绝不伪造假 AI 图；始终提供真实本地图片上传作为补充
+   - 提供纯函数提示词合成器（人物立绘 / 章节这一幕剧照 / 世界舆图绘卷）
+   ============================================================ */
+
+const IMAGE_AI = {
+  cfg: {
+    provider: 'none', // none | openai-compatible
+    preset: 'seedream',
+    endpoint: 'https://ark.cn-beijing.volces.com/api/v3/images/generations',
+    apiKey: '',
+    model: 'doubao-seedream-3-0-t2i-250415',
+    size: '1024x1024',
+    stylePrefix: '电影级概念原画，细腻光影，高质感细节'
+  },
+  busy: false
+};
+
+const IMAGE_AI_PRESETS = [
+  {
+    k: 'seedream',
+    label: '火山方舟 · Image 2.6 / Seedream',
+    endpoint: 'https://ark.cn-beijing.volces.com/api/v3/images/generations',
+    model: 'doubao-seedream-3-0-t2i-250415',
+    note: '支持填 Image 2.6 / Seedream 模型 ID 或方舟推理接入点 ep-...'
+  },
+  {
+    k: 'openai',
+    label: 'OpenAI 兼容生图',
+    endpoint: 'https://api.openai.com/v1/images/generations',
+    model: 'gpt-image-1',
+    note: '标准 OpenAI /images/generations 接口与兼容中转服务'
+  },
+  {
+    k: 'siliconflow',
+    label: '硅基流动 · Flux / Kolors',
+    endpoint: 'https://api.siliconflow.cn/v1/images/generations',
+    model: 'black-forest-labs/FLUX.1-schnell',
+    note: '支持 Kolors、FLUX 等开源模型'
+  },
+  {
+    k: 'custom',
+    label: '自定义 / 本机生图',
+    endpoint: 'http://127.0.0.1:7860/v1/images/generations',
+    model: 'sdxl',
+    note: '本机 ComfyUI / WebUI 兼容网关或自建服务'
+  }
+];
+
+const IMAGE_STYLE_PRESETS = [
+  { id: 'cinematic', label: '电影剧照', prefix: '电影级剧照质感，胶片光影，真实材质纹理，景深分明' },
+  { id: 'guofeng',   label: '国风厚涂', prefix: '东方国风概念原画，厚涂质感，宣纸墨韵融合精致服饰' },
+  { id: 'anime',     label: '轻小说立绘', prefix: '精致日系轻小说插画，细腻线稿与通透赛璐璐光影' },
+  { id: 'dark',      label: '暗黑奇幻', prefix: '暗黑奇幻概念插画，高对比戏剧光影，神秘宏大氛围' },
+  { id: 'realistic', label: '都市写实', prefix: '现代都市电影摄影，35mm 人文纪实光线，自然肤色质感' },
+  { id: 'inkmap',    label: '古籍丹青', prefix: '古典山河舆图水墨丹青设色，精细山形水脉，无现代文字' }
+];
+
+async function imageAiLoadCfg() {
+  if (typeof dbGet !== 'function') return IMAGE_AI.cfg;
+  try {
+    const row = await dbGet('settings', 'imageAi');
+    if (row && row.v && typeof row.v === 'object') Object.assign(IMAGE_AI.cfg, row.v);
+  } catch (_) {}
+  return IMAGE_AI.cfg;
+}
+
+async function imageAiSaveCfg(patch = {}) {
+  const next = { ...IMAGE_AI.cfg, ...(patch || {}) };
+  if (next.provider === 'openai-compatible') {
+    const ep = String(next.endpoint || '').trim();
+    const md = String(next.model || '').trim();
+    if (!ep) throw new Error('请填写生图接口地址。');
+    let u;
+    try { u = new URL(ep); } catch (_) { throw new Error('生图接口地址格式无效。'); }
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) {
+      throw new Error('请填写合法的 HTTP 或 HTTPS 生图接口地址。');
+    }
+    if (!md) throw new Error('请填写生图模型名（例如 Image 2.6 / Seedream 模型 ID）。');
+  }
+  IMAGE_AI.cfg = next;
+  if (typeof dbPut === 'function') await dbPut('settings', { k: 'imageAi', v: next });
+  return next;
+}
+
+function imageAiIsConfigured(cfg = IMAGE_AI.cfg) {
+  return cfg?.provider === 'openai-compatible' &&
+    !!String(cfg.endpoint || '').trim() &&
+    !!String(cfg.model || '').trim();
+}
+
+function _normalizeImageEndpoint(endpoint) {
+  const u = new URL(String(endpoint || '').trim());
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('无效的生图协议');
+  const p = u.pathname.replace(/\/+$/, '');
+  u.pathname = p.endsWith('/images/generations') ? p : (p.endsWith('/v1') || p.endsWith('/v3') ? p + '/images/generations' : p + '/images/generations');
+  return u.toString();
+}
+
+function _safeImageErrorText(msg, apiKey) {
+  let out = String(msg || '未知错误');
+  if (apiKey) {
+    for (const s of [String(apiKey), encodeURIComponent(String(apiKey))]) {
+      if (s) out = out.split(s).join('[已隐藏密钥]');
+    }
+  }
+  return out;
+}
+
+/**
+ * 浏览器端把生图结果压缩到合理体积，避免 IndexedDB 膨胀
+ */
+async function compressImageDataUrl(src, maxDim = 960, quality = 0.84) {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return src;
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width || maxDim;
+        const h = img.naturalHeight || img.height || maxDim;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const cw = Math.max(1, Math.round(w * scale));
+        const ch = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(src); return; }
+        ctx.drawImage(img, 0, 0, cw, ch);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (_) {
+        resolve(src);
+      }
+    };
+    img.onerror = () => resolve(src);
+    img.src = src;
+  });
+}
+
+async function readLocalImageFile(file) {
+  if (!file) throw new Error('请选择图片文件。');
+  if (file.size > 12 * 1024 * 1024) throw new Error('单张图片请勿超过 12MB。');
+  const raw = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('无法读取本地图片文件。'));
+    reader.readAsDataURL(file);
+  });
+  return compressImageDataUrl(raw, 1024, 0.85);
+}
+
+/**
+ * 调用配置好的真实生图接口（Image 2.6 / Seedream / OpenAI-compatible）
+ */
+async function aiGenerateImage({ prompt, size, stylePrefix, signal } = {}, cfg = IMAGE_AI.cfg) {
+  const cleanPrompt = String(prompt || '').trim();
+  if (!cleanPrompt) throw new Error('生图描述词不能为空。');
+  if (!imageAiIsConfigured(cfg)) {
+    const err = new Error('尚未配置视觉生图接口。请先在「设置 → 视觉生图引擎」填入 Image 2.6 / Seedream 或 OpenAI 兼容生图配置，或改用本地图片上传。');
+    err.code = 'IMAGE_NOT_CONFIGURED';
+    throw err;
+  }
+  const url = _normalizeImageEndpoint(cfg.endpoint);
+  const fullPrompt = stylePrefix ? `${String(stylePrefix).trim()}，${cleanPrompt}` : cleanPrompt;
+  const headers = { 'Content-Type': 'application/json' };
+  if (String(cfg.apiKey || '').trim()) headers.Authorization = `Bearer ${String(cfg.apiKey).trim()}`;
+
+  const doPost = async (includeRespFmt) => {
+    const body = {
+      model: String(cfg.model).trim(),
+      prompt: fullPrompt,
+      size: size || cfg.size || '1024x1024',
+      n: 1
+    };
+    if (includeRespFmt) body.response_format = 'b64_json';
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      const err = new Error(`生图请求失败（HTTP ${res.status}）：${_safeImageErrorText(txt.slice(0, 220), cfg.apiKey)}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  };
+
+  let data;
+  try {
+    data = await doPost(true);
+  } catch (e) {
+    if (e?.status === 400) data = await doPost(false);
+    else throw new Error(_safeImageErrorText(e?.message || e, cfg.apiKey));
+  }
+
+  const item = Array.isArray(data?.data) ? data.data[0] : (data?.data || data);
+  let src = '';
+  if (item?.b64_json) {
+    src = `data:image/png;base64,${item.b64_json}`;
+  } else if (item?.url) {
+    src = item.url;
+  } else {
+    throw new Error('生图接口未返回有效图片数据（缺少 b64_json 或 url）。');
+  }
+
+  const finalUrl = await compressImageDataUrl(src, 960, 0.84);
+  return {
+    dataUrl: finalUrl,
+    prompt: fullPrompt,
+    model: cfg.model,
+    size: size || cfg.size || '1024x1024',
+    createdAt: Date.now()
+  };
+}
+
+/* ---------- 纯函数：画面总结提示词合成器 ---------- */
+
+function composeCharacterPortraitPrompt(entity, novel = {}, chapterNum = null, allEntities = []) {
+  if (!entity) return '';
+  const snap = typeof resolveCharacterSnapshotAtChapter === 'function'
+    ? resolveCharacterSnapshotAtChapter(entity, chapterNum, allEntities)
+    : null;
+  const genre = novel?.genre || '小说';
+  const bits = [`${genre}小说角色单人立绘肖像`, `角色「${entity.name}」`];
+  if (snap?.role || entity.role) bits.push(`身份定位：${snap?.role || entity.role}`);
+  if (snap?.appearance || entity.appearance) bits.push(`外貌衣着特征：${snap?.appearance || entity.appearance}`);
+  else if (entity.description) bits.push(`气质与背景：${String(entity.description).slice(0, 140)}`);
+  if (snap?.powerRank) bits.push(`当前境界状态：${snap.powerRank}`);
+  if (snap?.itemsHeld?.length) bits.push(`随身携带器物：${snap.itemsHeld.slice(0, 3).map(i => i.name).join('、')}`);
+  if (snap?.status) bits.push(`当前神态境况：${snap.status}`);
+  bits.push('半身或全身构图，面部刻画清晰，服饰质感真实，背景干净且富有氛围感，画面中不出现任何文字水印');
+  return bits.join('；');
+}
+
+function composeSceneImagePrompt({ novel = {}, chapter = null, excerpt = '', entities = [], chapterNum = null } = {}) {
+  const confirmed = (Array.isArray(entities) ? entities : []).filter(e => typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e));
+  const byId = new Map(confirmed.map(e => [e.id, e]));
+  const rawText = String(excerpt || chapter?.content || chapter?.planSummary || chapter?.summary || '').trim();
+  const focusText = rawText.slice(-1600);
+  const chNum = chapterNum || Number(chapter?.orderNum) || null;
+
+  const bits = [`${novel?.genre || '小说'}影视级分镜剧照`];
+  if (chapter?.locationId && byId.has(Number(chapter.locationId))) {
+    const loc = byId.get(Number(chapter.locationId));
+    bits.push(`场景地点：${loc.name}${loc.description ? `（${String(loc.description).slice(0, 100)}）` : ''}`);
+  }
+
+  const chars = confirmed.filter(e => e.kind === 'character' && e.name && focusText.includes(e.name));
+  const pickedChars = (chars.length ? chars : confirmed.filter(e => e.kind === 'character')).slice(0, 3);
+  if (pickedChars.length) {
+    const charDescs = pickedChars.map(ch => {
+      const snap = typeof resolveCharacterSnapshotAtChapter === 'function' ? resolveCharacterSnapshotAtChapter(ch, chNum, confirmed) : null;
+      const app = snap?.appearance || ch.appearance || String(ch.description || '').slice(0, 80);
+      const gear = snap?.itemsHeld?.length ? `，手持${snap.itemsHeld[0].name}` : '';
+      return `${ch.name}${app ? `（${app}${gear}）` : ''}`;
+    });
+    bits.push(`登场人物外貌：${charDescs.join('；')}`);
+  }
+
+  if (focusText) {
+    bits.push(`当前画面剧情：${focusText.replace(/\s+/g, ' ').slice(0, 260)}`);
+  }
+  bits.push('电影级构图，真实光影张力与人物微表情细节，无对白气泡与文字');
+  return bits.join('。');
+}
+
+function composeMapIllustrationPrompt(novel = {}, locations = []) {
+  const names = (Array.isArray(locations) ? locations : []).slice(0, 10).map(l => `${l.name}${l.description ? `（${String(l.description).slice(0, 30)}）` : ''}`);
+  return `${novel?.genre || '架空'}世界观俯瞰手绘风高清世界大地图，山川河流城邦错落，展现核心区域：${names.join('、') || '主城与险境'}。温暖羊皮纸或高精度幻想舆图质感，画面纯净无杂乱汉字标注。`;
+}
+
+/* ---------- 通用生图与上传弹窗 ---------- */
+
+function openImageGenDialog({ title = 'AI 视觉生图', defaultPrompt = '', defaultSize = IMAGE_AI.cfg.size || '1024x1024', currentImage = '', onSave } = {}) {
+  const configured = imageAiIsConfigured();
+  let curImage = currentImage || '';
+  let curStyle = IMAGE_AI.cfg.stylePrefix || IMAGE_STYLE_PRESETS[0].prefix;
+
+  openDialog({
+    title,
+    wide: true,
+    okText: '保存到作品',
+    body: `
+      <div class="ws-img-modal">
+        <div class="ws-img-stage">
+          <div class="ws-img-preview" id="img-gen-preview">
+            ${curImage
+              ? `<img src="${esc(curImage)}" alt="预览">`
+              : `<div class="ws-img-empty">${ICO.spark}<span>尚未生成或上传图片</span></div>`}
+          </div>
+          <div class="row-wrap" style="margin-top:10px">
+            <button type="button" class="btn btn-primary" id="img-gen-go" ${IMAGE_AI.busy ? 'disabled' : ''}>${ICO.spark}${configured ? `使用 ${esc(IMAGE_AI.cfg.model)} 生图` : '前往配置 Image 2.6 生图'}</button>
+            <button type="button" class="btn" id="img-gen-upload">${ICO.up}上传本地图片</button>
+            <input type="file" id="img-gen-file" accept="image/*" style="display:none">
+            ${!configured ? `<span class="small muted">未连接生图接口时可直接上传本地参考图，或配置 Image 2.6 / Seedream</span>` : ''}
+          </div>
+        </div>
+        <div class="ws-img-form">
+          <div class="field">
+            <label class="label">画风预设（自动拼接到生图词前）</label>
+            <div class="chips" id="img-style-chips">
+              ${IMAGE_STYLE_PRESETS.map(s => `<button type="button" class="chip ${curStyle === s.prefix ? 'on' : ''}" data-img-style="${esc(s.prefix)}">${esc(s.label)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="img-gen-size">画幅比例</label>
+            <select class="select" id="img-gen-size">
+              <option value="1024x1024" ${defaultSize === '1024x1024' ? 'selected' : ''}>1:1 方形（1024×1024）</option>
+              <option value="768x1024" ${defaultSize === '768x1024' ? 'selected' : ''}>3:4 角色立绘（768×1024）</option>
+              <option value="1280x720" ${defaultSize === '1280x720' ? 'selected' : ''}>16:9 场景剧照 / 地图（1280×720）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="img-gen-prompt">画面描述词（已按角色档案与地图自动汇总，可自由修改）</label>
+            <textarea class="textarea ws-prompt-preview" id="img-gen-prompt" rows="6" data-i18n-skip>${esc(defaultPrompt)}</textarea>
+          </div>
+          <div class="small muted" id="img-gen-status"></div>
+        </div>
+      </div>`,
+    onOk: async () => {
+      if (!curImage) { toast('请先生成图片或上传一张本地图片', 'warn'); return false; }
+      if (typeof onSave === 'function') {
+        await onSave({ dataUrl: curImage, prompt: dv('#img-gen-prompt'), stylePrefix: curStyle, createdAt: Date.now() });
+      }
+    }
+  });
+
+  const dlg = $('#dialog');
+  const setPreview = url => {
+    curImage = url;
+    const prev = $('#img-gen-preview', dlg);
+    if (prev) prev.innerHTML = `<img src="${esc(url)}" alt="预览">`;
+  };
+
+  $$('[data-img-style]', dlg).forEach(b => b.onclick = () => {
+    curStyle = b.dataset.imgStyle;
+    $$('[data-img-style]', dlg).forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  const upBtn = $('#img-gen-upload', dlg);
+  const fileEl = $('#img-gen-file', dlg);
+  if (upBtn && fileEl) {
+    upBtn.onclick = () => fileEl.click();
+    fileEl.onchange = async () => {
+      const f = fileEl.files?.[0];
+      if (!f) return;
+      try {
+        const compressed = await readLocalImageFile(f);
+        setPreview(compressed);
+        const st = $('#img-gen-status', dlg);
+        if (st) st.textContent = '已载入并压缩本地图片，点击「保存到作品」生效。';
+      } catch (e) { toast(e.message, 'err'); }
+      fileEl.value = '';
+    };
+  }
+
+  const goBtn = $('#img-gen-go', dlg);
+  if (goBtn) {
+    goBtn.onclick = async () => {
+      if (!imageAiIsConfigured()) {
+        closeDialog();
+        if (typeof go === 'function') go('settings');
+        toast('请在「设置 → 视觉生图引擎」填入 Image 2.6 / Seedream 或兼容生图接口', 'info');
+        return;
+      }
+      const prompt = dv('#img-gen-prompt');
+      const size = dv('#img-gen-size');
+      const st = $('#img-gen-status', dlg);
+      IMAGE_AI.busy = true;
+      goBtn.disabled = true;
+      if (st) st.textContent = `正在调用 ${IMAGE_AI.cfg.model} 生成画面，请稍候…`;
+      try {
+        const res = await aiGenerateImage({ prompt, size, stylePrefix: curStyle });
+        setPreview(res.dataUrl);
+        if (st) st.textContent = '生图完成！点击「保存到作品」即可嵌入档案或剧照画廊。';
+      } catch (e) {
+        if (st) st.textContent = '生图失败：' + (e.message || e);
+        toast(e.message || '生图失败', 'err');
+      } finally {
+        IMAGE_AI.busy = false;
+        goBtn.disabled = false;
+      }
+    };
+  }
+}
+
+async function openSceneVisualizerDialog(chapter, selectionExcerpt = '') {
+  if (!S.novel || !chapter) {
+    toast('请先打开一个章节再生成这一幕的画面', 'warn');
+    return;
+  }
+  const novelId = S.novel.id;
+  const chapterId = chapter.id;
+  const prompt = composeSceneImagePrompt({
+    novel: S.novel,
+    chapter,
+    excerpt: selectionExcerpt || chapter.content || chapter.planSummary,
+    entities: S.entities,
+    chapterNum: chapter.orderNum
+  });
+  openImageGenDialog({
+    title: `生成这一幕的画面 · ${chapter.title || '当前章'}`,
+    defaultPrompt: prompt,
+    defaultSize: '1280x720',
+    onSave: async img => {
+      if (S.novel?.id !== novelId) return;
+      const saved = await dbUpdateExisting('chapters', chapterId, ch => {
+        if (!ch || ch.novelId !== novelId) return null;
+        const gallery = Array.isArray(ch.sceneImages) ? [...ch.sceneImages] : [];
+        gallery.unshift({
+          id: typeof uid === 'function' ? uid() : String(Date.now()),
+          dataUrl: img.dataUrl,
+          prompt: img.prompt,
+          caption: (selectionExcerpt || '').slice(0, 60) || ch.title,
+          createdAt: img.createdAt || Date.now()
+        });
+        return { ...ch, sceneImages: gallery.slice(0, 8), updatedAt: now() };
+      });
+      if (saved) {
+        if (S.chapter?.id === chapterId) Object.assign(S.chapter, saved);
+        const mem = S.chapters.find(c => c.id === chapterId);
+        if (mem) Object.assign(mem, saved);
+        if (S.view === 'write') renderView('write');
+        toast('场景画面已保存到本章剧照画廊', 'ok');
+      }
+    }
+  });
+}

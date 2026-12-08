@@ -1,12 +1,14 @@
 /* ============================================================
-   16b — 视图：一键开书（可视化捏书 + 爆款配方小白向导）
-   与「专业精调」（16-view-generation.js）实时共享同一份 novel.generation，
-   让不懂写作术语的新手也能靠点击选项快速定好书，按「设定→大纲→章节」出书。
+   16b — 视图：一键开书 · 自由词条拼装工坊
+   多维 2 级分类词条（支持末世+都市+系统+异能任意混搭） + 每个维度独立自定义词条
+   + 18 套热门爆款灵感一键填入 + 世界观/地图优先的 4 步出书流水线
    ============================================================ */
 
 let _quickCat = 'all';
 let _quickShowAll = false;
+let _quickShowKits = false;
 let _quickSaveTimer = null;
+const _quickOpenGroups = new Set(['world:urban', 'world:apoc', 'cheat:sys', 'cheat:power', 'lead:personality', 'hook:action', 'romance:rel', 'style:craft']);
 
 function quickQuote(text) {
   const s = String(text || '').trim();
@@ -25,7 +27,7 @@ VIEWS.quick = {
     const box = $('#view-quick');
     if (!box) return;
     if (!S.novel) {
-      box.innerHTML = `<div class="wrap wrap-narrow">${emptyBox(ICO.book, '先准备一部作品', '新建作品后，选一套喜欢的题材配方就能立刻开书。',
+      box.innerHTML = `<div class="wrap wrap-narrow">${emptyBox(ICO.book, '先准备一部作品', '新建作品后，可以像搭积木一样自由混搭世界观、系统与爽点词条。',
         '<button class="btn btn-primary btn-lg" id="qk-new-novel">新建作品</button>')}</div>`;
       const nb = $('#qk-new-novel');
       if (nb) nb.onclick = () => novelDialog();
@@ -35,6 +37,10 @@ VIEWS.quick = {
     const novelId = S.novel.id;
     const g = GEN.state(S.novel);
     const t = g.tags || {};
+    const mix = typeof normalizeTraitMix === 'function' ? normalizeTraitMix(g.traitMix, t) : {};
+    const recipeChips = typeof traitMixerSummaryChips === 'function' ? traitMixerSummaryChips(mix, t) : [];
+    const dims = typeof TRAIT_MIXER_DIMENSIONS !== 'undefined' ? TRAIT_MIXER_DIMENSIONS : [];
+
     const connected = AI.cfg.provider === 'openai-compatible' && !!String(AI.cfg.endpoint || '').trim() && !!String(AI.cfg.model || '').trim();
     const kits = typeof STORY_KITS !== 'undefined' ? STORY_KITS : [];
     const cats = typeof STORY_KIT_CATEGORIES !== 'undefined' ? STORY_KIT_CATEGORIES : [];
@@ -57,10 +63,6 @@ VIEWS.quick = {
     const activeKit = kits.find(k => k.id === g.kitId) || null;
     const activeStyle = presets.find(p => p.id === (g.styleId || 'author')) || presets[0] || {};
     const activeAnti = g.antiAiLevel || 'standard';
-    const selectedLeads = Array.isArray(t.lead) ? t.lead : [];
-    const selectedCheats = Array.isArray(t.cheat) ? t.cheat : [];
-    const selectedRomance = t.romance || '';
-    const selectedHooks = quickHookList(g);
     const activeRhythm = t.platform === '番茄短剧化' || g.pace === 'fast'
       ? 'tomato'
       : g.pace === 'slow' || t.tone === '温馨治愈' || t.tone === '虐恋'
@@ -74,17 +76,19 @@ VIEWS.quick = {
     const hasSetting = !!String(g.setting || '').trim();
     const hasOutline = !!String(g.outline || '').trim();
     const hasChapters = g.chapters.length > 0;
+    const confirmedLocs = S.entities.filter(e => e.kind === 'location' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e))).length;
+    const hasMapOrSystem = confirmedLocs > 0 || (S.novel.worldSystem?.tiers?.length || 0) > 0;
     const running = GEN.runtime.running && GEN.runtime.novelId === novelId;
 
     box.innerHTML = `<div class="qk-wrap">
       <header class="qk-head">
         <div class="qk-head-copy">
-          <h1>快速开书</h1>
-          <p>选一个你爱看的爆款题材，像捏角色一样点选主角、外挂和爽点，再按顺序出设定、定大纲，最后生成章节。</p>
+          <h1>自由词条拼装工坊</h1>
+          <p>任意混搭世界背景、系统分类、异能宝物与核心爽点，每个维度都能添加自定义词条。先定设定与世界舆图，再定大纲，最后生成章节。</p>
         </div>
         <div class="qk-head-acts">
           <div class="qk-mode-switch" role="group" aria-label="创作模式切换">
-            <button type="button" class="qk-mode-btn on" aria-pressed="true">快捷开书</button>
+            <button type="button" class="qk-mode-btn on" aria-pressed="true">快捷拼装</button>
             <button type="button" class="qk-mode-btn" id="qk-to-pro" aria-pressed="false">专业精调</button>
           </div>
           <button type="button" class="btn" id="qk-model-btn" title="切换或连接 AI 模型">
@@ -93,12 +97,40 @@ VIEWS.quick = {
         </div>
       </header>
 
-      <!-- Section 1: 真实爆款题材模板 -->
-      <section class="qk-section">
+      <!-- Live Recipe Bar: 当前词条配方 -->
+      <section class="qk-recipe-card" aria-label="当前故事配方">
+        <div class="qk-recipe-head">
+          <div class="qk-recipe-title">
+            <span class="qk-recipe-badge">${ICO.spark}<span>当前故事配方</span></span>
+            <span class="tag tag-line tnum">已选 ${recipeChips.length} 项</span>
+            ${activeKit ? `<span class="tag tag-jade" data-i18n-skip>灵感基底：${esc(activeKit.title)}</span>` : ''}
+          </div>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-sm" id="qk-toggle-kits">${ICO.wand}${_quickShowKits ? '收起爆款灵感库' : `从 ${kits.length} 套爆款灵感填入`}</button>
+            <button type="button" class="btn btn-sm btn-primary" id="qk-synth-top">${ICO.spark}按词条自动拼一句</button>
+            ${recipeChips.length ? '<button type="button" class="btn btn-sm btn-ghost" id="qk-clear-mix">清空重配</button>' : ''}
+          </div>
+        </div>
+        <div class="qk-recipe-body">
+          ${recipeChips.length
+            ? `<div class="qk-recipe-pills">
+                ${recipeChips.map(c => `<button type="button" class="qk-recipe-pill ${c.custom ? 'custom' : ''}" data-qk-rm-dim="${esc(c.dimId)}" data-qk-rm-val="${esc(c.label)}" data-qk-rm-custom="${c.custom ? '1' : '0'}" title="点击移除此词条">
+                  <span class="qk-recipe-dim">${esc(c.dimLabel.slice(0, 4))}</span>
+                  <span class="${c.custom ? 'qk-custom-pill-txt' : ''}" ${c.custom ? 'data-i18n-skip' : ''}>${esc(c.label)}</span>
+                  ${c.custom ? '<span class="qk-custom-badge">自定义</span>' : ''}
+                  <span class="qk-pill-x" aria-hidden="true">×</span>
+                </button>`).join('')}
+              </div>`
+            : '<p class="qk-recipe-empty">在下方点击任意词条即可开始混搭，例如：<b>极寒冰河 + 现代都市 + 消费返现系统 + 全家读心术</b>；每个维度都可以输入自定义词条。</p>'}
+        </div>
+      </section>
+
+      <!-- Collapsible 18 Hot Story Kits Library -->
+      ${_quickShowKits ? `<section class="qk-section qk-kits-drawer">
         <div class="qk-sec-head">
           <div>
-            <h2>1. 先挑一个你爱看的爆款开局</h2>
-            <p>涵盖当下最火的系统神豪、末世囤货、穿书读心、玄幻修仙、大女主复仇与脑洞无限，点一下直接套用。</p>
+            <h2>爆款灵感库（点一下自动填入上方词条，可继续任意混搭）</h2>
+            <p>不知道怎么搭配时，先套一套热门配方，再在下面增删或加入自定义词条。</p>
           </div>
         </div>
         <div class="qk-cats" role="tablist" aria-label="热门题材频道">
@@ -110,7 +142,7 @@ VIEWS.quick = {
             return `<button type="button" class="qk-kit ${on ? 'on' : ''}" data-qk-kit="${esc(kit.id)}" aria-pressed="${on}">
               <div class="qk-kit-top">
                 <span class="qk-kit-badge">${esc(kit.badge)}</span>
-                ${on ? '<span class="qk-kit-check">已选用 ✓</span>' : ''}
+                ${on ? '<span class="qk-kit-check">已填入 ✓</span>' : ''}
               </div>
               <b class="qk-kit-title">${esc(kit.title)}</b>
               <p class="qk-kit-tag">${esc(kit.tagline)}</p>
@@ -121,52 +153,90 @@ VIEWS.quick = {
         </div>
         ${canCollapse ? `<div class="qk-more-row">
           <button type="button" class="btn" id="qk-toggle-all">${_quickShowAll ? '收起部分模板' : `展开全部 ${allKitsInCat.length} 套爆款模板`}</button>
-          <button type="button" class="btn btn-ghost" id="qk-jump-step2">已选好，去下面自由定制 ↓</button>
         </div>` : ''}
-      </section>
+      </section>` : ''}
 
-      <!-- Section 2: 可视化捏书选项界面 -->
+      <!-- Section 1: 6-Dimension Hierarchical Trait Mixer -->
       <section class="qk-section" id="qk-step-2">
         <div class="qk-sec-head">
           <div>
-            <h2>2. 自由定制你的主角、外挂与爽点</h2>
-            <p>不需要懂写作术语，直接点选你喜欢的元素；选完可以点「按选项自动拼一句话」，完全不用自己憋脑洞。</p>
+            <h2>1. 自由词条搭配与自定义（跨界混搭 · 二级分类）</h2>
+            <p>点开大类可选更细的子分类，所有维度都可以随时添加自己的自定义词条。</p>
+          </div>
+        </div>
+
+        <div class="qk-mixer-grid">
+          ${dims.map(dim => {
+            const pickedBuilt = mix[dim.id] || [];
+            const pickedCustom = mix[dim.id + 'Custom'] || [];
+            const totalPicked = pickedBuilt.length + pickedCustom.length;
+            return `<article class="qk-dim-card" data-dim-card="${esc(dim.id)}">
+              <header class="qk-dim-head">
+                <div>
+                  <h3>${esc(dim.label)}</h3>
+                  <p>${esc(dim.hint)}</p>
+                </div>
+                <span class="tag ${totalPicked ? 'tag-jade' : 'tag-line'} tnum">已选 ${totalPicked}</span>
+              </header>
+
+              ${dim.groups.length > 1 ? `<div class="qk-group-tabs" role="group" aria-label="${esc(dim.label)}">
+                ${dim.groups.map(gr => {
+                  const key = `${dim.id}:${gr.id}`;
+                  const isOpen = _quickOpenGroups.has(key);
+                  const grCount = gr.subs.filter(s => pickedBuilt.includes(s)).length;
+                  return `<button type="button" class="qk-group-tab ${isOpen ? 'open' : ''} ${grCount ? 'has-pick' : ''}" data-qk-group="${esc(key)}" aria-expanded="${isOpen}">
+                    <span>${esc(gr.label)}</span>
+                    ${grCount ? `<span class="qk-group-cnt tnum">${grCount}</span>` : ''}
+                  </button>`;
+                }).join('')}
+              </div>` : ''}
+
+              <div class="qk-group-panels">
+                ${dim.groups.map(gr => {
+                  const key = `${dim.id}:${gr.id}`;
+                  const isOpen = dim.groups.length === 1 || _quickOpenGroups.has(key);
+                  if (!isOpen) return '';
+                  return `<div class="qk-sub-tray">
+                    ${dim.groups.length > 1 ? `<div class="qk-sub-label">${esc(gr.label)}</div>` : ''}
+                    <div class="qk-opt-pills">
+                      ${gr.subs.map(sub => {
+                        const on = pickedBuilt.includes(sub);
+                        return `<button type="button" class="qk-pill ${on ? 'on' : ''}" data-qk-trait-dim="${esc(dim.id)}" data-qk-trait-val="${esc(sub)}" aria-pressed="${on}">${esc(sub)}</button>`;
+                      }).join('')}
+                    </div>
+                  </div>`;
+                }).join('')}
+              </div>
+
+              ${pickedCustom.length ? `<div class="qk-custom-list">
+                <span class="qk-sub-label">本维度自定义词条</span>
+                <div class="qk-opt-pills">
+                  ${pickedCustom.map(item => `<button type="button" class="qk-pill custom on" data-qk-rm-dim="${esc(dim.id)}" data-qk-rm-val="${esc(item)}" data-qk-rm-custom="1" title="点击移除">
+                    <span class="qk-custom-pill-txt" data-i18n-skip>${esc(item)}</span>
+                    <span class="qk-pill-x" aria-hidden="true">×</span>
+                  </button>`).join('')}
+                </div>
+              </div>` : ''}
+
+              <div class="qk-custom-add">
+                <input class="input qk-custom-input" data-qk-custom-input="${esc(dim.id)}" placeholder="${esc(dim.customPlaceholder || '输入自定义词条，逗号分隔或回车添加…')}">
+                <button type="button" class="btn btn-sm" data-qk-custom-btn="${esc(dim.id)}">${ICO.plus}自定义词条</button>
+              </div>
+            </article>`;
+          }).join('')}
+        </div>
+      </section>
+
+      <!-- Section 2: 节奏、文风与梗概确认 -->
+      <section class="qk-section">
+        <div class="qk-sec-head">
+          <div>
+            <h2>2. 文风口味、篇幅与开局梗概</h2>
+            <p>选好阅读节奏与去 AI 味强度，确认梗概后即可按顺序打造世界观、地图与大纲。</p>
           </div>
         </div>
 
         <div class="qk-sheet">
-          <div class="qk-opt-grid">
-            <div class="qk-opt-row">
-              <div class="qk-opt-label"><b>主角人设</b><span>最多选 2 个</span></div>
-              <div class="qk-opt-pills">
-                ${opts.lead.map(item => `<button type="button" class="qk-pill ${selectedLeads.includes(item) ? 'on' : ''}" data-qk-lead="${esc(item)}" aria-pressed="${selectedLeads.includes(item)}">${esc(item)}</button>`).join('')}
-              </div>
-            </div>
-
-            <div class="qk-opt-row">
-              <div class="qk-opt-label"><b>金手指 / 外挂</b><span>最多选 2 个</span></div>
-              <div class="qk-opt-pills">
-                ${opts.cheat.map(item => `<button type="button" class="qk-pill ${selectedCheats.includes(item) ? 'on' : ''}" data-qk-cheat="${esc(item)}" aria-pressed="${selectedCheats.includes(item)}">${esc(item)}</button>`).join('')}
-              </div>
-            </div>
-
-            <div class="qk-opt-row">
-              <div class="qk-opt-label"><b>感情线走向</b><span>单选</span></div>
-              <div class="qk-opt-pills">
-                ${opts.romance.map(item => `<button type="button" class="qk-pill ${selectedRomance === item ? 'on' : ''}" data-qk-romance="${esc(item)}" aria-pressed="${selectedRomance === item}">${esc(item)}</button>`).join('')}
-              </div>
-            </div>
-
-            <div class="qk-opt-row">
-              <div class="qk-opt-label"><b>最想看的爽点</b><span>最多选 3 个</span></div>
-              <div class="qk-opt-pills">
-                ${opts.hook.map(item => `<button type="button" class="qk-pill ${selectedHooks.includes(item) ? 'on' : ''}" data-qk-hook="${esc(item)}" aria-pressed="${selectedHooks.includes(item)}">${esc(item)}</button>`).join('')}
-              </div>
-            </div>
-          </div>
-
-          <div class="qk-divider"></div>
-
           <div class="qk-field">
             <label class="label">阅读节奏与追读风格</label>
             <div class="qk-rhythm-grid">
@@ -220,25 +290,24 @@ VIEWS.quick = {
 
           <div class="qk-field">
             <div class="qk-field-bar">
-              <label class="label mb-0" for="qk-seed">你的开局故事梗概（可自动生成，也可自己改）</label>
+              <label class="label mb-0" for="qk-seed">开局故事梗概（点击上方词条后可一键合成，也可直接编辑）</label>
               <div class="row-wrap">
                 <button type="button" class="btn btn-sm" id="qk-synth-seed">${ICO.spark}按选项自动拼一句话</button>
                 <button type="button" class="btn btn-sm" id="qk-roll-seed">${ICO.refresh}换一个脑洞</button>
                 <button type="button" class="btn btn-sm btn-ghost" id="qk-ask-agent">让 AI 聊方向</button>
               </div>
             </div>
-            <textarea class="textarea qk-seed-input" id="qk-seed" rows="4" placeholder="点上面的热门模板或选项，这里会自动填好你的开局故事；你也可以直接写一句自己最想看的情节…">${esc(g.seed || '')}</textarea>
-            ${activeKit ? `<div class="qk-kit-active-note">当前模板：<b>${esc(activeKit.title)}</b> · 随时可以点上方任意标签微调</div>` : ''}
+            <textarea class="textarea qk-seed-input" id="qk-seed" rows="4" placeholder="选好上面词条后点「按选项自动拼一句话」，或直接写一句你最想看的开局画面…">${esc(g.seed || '')}</textarea>
           </div>
         </div>
       </section>
 
-      <!-- Section 3: 严格按顺序出书 -->
+      <!-- Section 3: 世界优先的 4 步出书流水线 -->
       <section class="qk-section">
         <div class="qk-sec-head">
           <div>
-            <h2>3. 按顺序出书（先设定和大纲，最后才生成章节）</h2>
-            <p>每一步出来都能直接修改，确认故事走向合心意，再往下生成章节正文。</p>
+            <h2>3. 按顺序出书（先立世界、画地图、建能力表与大纲，最后生成正文）</h2>
+            <p>所有词条配方都会进入生成指令。世界观与地图建好后，每章都会明确发生在具体地点并校验角色状态。</p>
           </div>
           <button type="button" class="btn btn-primary btn-lg" id="qk-run-plan" ${running ? 'disabled' : ''}>${ICO.spark}一键生成设定 + 全书大纲</button>
         </div>
@@ -247,7 +316,7 @@ VIEWS.quick = {
         <div id="qk-error" class="flow-error" role="alert">${esc(g.error || '')}</div>
         ${!connected ? `<div class="qk-offline-banner">
           ${ICO.info}
-          <span>当前尚未连接 AI 模型。点右上角「连接 AI 模型」填入 DeepSeek / OpenAI 兼容密钥后，就能按你选好的配方一键出书。</span>
+          <span>当前尚未连接 AI 模型。点右上角「连接 AI 模型」填入 DeepSeek / OpenAI 兼容密钥后，就能按你拼好的词条配方一键出书。</span>
           <button type="button" class="btn btn-primary btn-sm" id="qk-connect-now">去连接模型</button>
         </div>` : ''}
 
@@ -258,7 +327,7 @@ VIEWS.quick = {
                 <span class="qk-stage-num">${hasSetting ? '✓' : '1'}</span>
                 <div>
                   <h3>第一步 · 人物与世界设定</h3>
-                  <p>先立住主角、外挂规则、主要配角与核心矛盾。</p>
+                  <p>按自由词条配方立住主角外挂、核心反派、势力规则与特殊设定。</p>
                 </div>
               </div>
               <button type="button" class="btn ${hasSetting ? '' : 'btn-primary'}" data-qk-run="setting" ${running ? 'disabled' : ''}>${ICO.spark}${hasSetting ? '重新生成设定' : '生成人物与设定'}</button>
@@ -268,13 +337,30 @@ VIEWS.quick = {
             </div>` : ''}
           </article>
 
+          <article class="qk-stage ${hasMapOrSystem ? 'done' : hasSetting ? 'active' : ''}">
+            <div class="qk-stage-head">
+              <div class="qk-stage-title">
+                <span class="qk-stage-num">${hasMapOrSystem ? '✓' : '2'}</span>
+                <div>
+                  <h3>第二步 · 搭建世界舆图、能力体系表与角色档案</h3>
+                  <p>生成章节前，先在可视化世界观工作室铺好地图地点、力量阶位、物品归属与角色肖像。</p>
+                </div>
+              </div>
+              <div class="row-wrap">
+                <button type="button" class="btn" id="qk-open-map">${ICO.pin}打开世界舆图</button>
+                <button type="button" class="btn" id="qk-open-abilities">${ICO.flow}能力与特殊设定图</button>
+                <button type="button" class="btn" id="qk-open-chars">${ICO.user}角色专属档案</button>
+              </div>
+            </div>
+          </article>
+
           <article class="qk-stage ${hasChapters ? 'done' : hasSetting ? 'active' : ''}">
             <div class="qk-stage-head">
               <div class="qk-stage-title">
-                <span class="qk-stage-num">${hasChapters ? '✓' : '2'}</span>
+                <span class="qk-stage-num">${hasChapters ? '✓' : '3'}</span>
                 <div>
-                  <h3>第二步 · 全书大纲与分章目录</h3>
-                  <p>先把故事主线、爽点节奏和每章看点排清楚，确认满意后再写正文。</p>
+                  <h3>第三步 · 全书大纲与分章目录</h3>
+                  <p>排清每章故事节拍与发生地点，确认满意后再动笔生成正文。</p>
                 </div>
               </div>
               <div class="row-wrap">
@@ -307,10 +393,10 @@ VIEWS.quick = {
           <article class="qk-stage ${doneChapters > 0 && doneChapters === g.chapters.length ? 'done' : hasChapters ? 'active' : 'locked'}">
             <div class="qk-stage-head">
               <div class="qk-stage-title">
-                <span class="qk-stage-num">${doneChapters > 0 && doneChapters === g.chapters.length ? '✓' : '3'}</span>
+                <span class="qk-stage-num">${doneChapters > 0 && doneChapters === g.chapters.length ? '✓' : '4'}</span>
                 <div>
-                  <h3>第三步 · 最后生成章节正文</h3>
-                  <p>${hasChapters ? `已完成 ${doneChapters} / ${g.chapters.length} 章，每写完一章都会自动保存到写作页。` : '请先完成上面的设定与分章大纲，章节正文放在最后一步生成。'}</p>
+                  <h3>第四步 · 最后生成章节正文</h3>
+                  <p>${hasChapters ? `已完成 ${doneChapters} / ${g.chapters.length} 章，生成时自动带入角色台账、能力表与地点约束。` : '请先完成上面的设定与分章大纲，章节正文放在最后一步生成。'}</p>
                 </div>
               </div>
               ${hasChapters ? `<div class="row-wrap">
@@ -397,9 +483,10 @@ async function quickRunStage(novelId, stage, chapterKey = null) {
 
     const novel = await dbGet('novels', novelId);
     const g = GEN.state(novel);
-    if (![g.seed, g.setting, g.outline].some(v => String(v || '').trim()) && !(g.tags && g.tags.genre)) {
+    const hasMix = typeof traitMixerSummaryChips === 'function' && traitMixerSummaryChips(g.traitMix, g.tags).length > 0;
+    if (![g.seed, g.setting, g.outline].some(v => String(v || '').trim()) && !(g.tags && g.tags.genre) && !hasMix) {
       $('#qk-seed')?.focus();
-      throw new Error('先点一套爆款模板，或写一句你想写的故事梗概。');
+      throw new Error('先在上方点选词条、填入自定义词条，或写一句你想写的故事梗概。');
     }
     if (AI.cfg.provider !== 'openai-compatible' || !AI.cfg.endpoint || !AI.cfg.model) {
       toast('请先连接一个 AI 模型再开始生成', 'warn');
@@ -430,15 +517,18 @@ async function quickRunStage(novelId, stage, chapterKey = null) {
   }
 }
 
-function quickToggleMulti(list, val, max) {
-  const cur = Array.isArray(list) ? [...list] : [];
-  const idx = cur.indexOf(val);
-  if (idx >= 0) cur.splice(idx, 1);
-  else {
-    if (cur.length >= max) cur.shift();
-    cur.push(val);
-  }
-  return cur;
+function quickSyncTagsFromMix(g, mix) {
+  const leads = [...mix.lead, ...mix.leadCustom];
+  const cheats = [...mix.cheat, ...mix.cheatCustom];
+  const hooks = [...mix.hook, ...mix.hookCustom, ...mix.styleCustom];
+  const rom = mix.romance[0] || mix.romanceCustom[0] || '';
+  return {
+    ...(g.tags || {}),
+    lead: leads.slice(0, 4),
+    cheat: cheats.slice(0, 4),
+    romance: rom,
+    custom: hooks.join('、')
+  };
 }
 
 function bindQuickView(box, novelId) {
@@ -455,14 +545,19 @@ function bindQuickView(box, novelId) {
   const goWrite = $('#qk-go-write', box);
   if (goWrite) goWrite.onclick = () => go('write');
 
+  $('#qk-open-map', box)?.addEventListener('click', () => go('world', { tab: 'map' }));
+  $('#qk-open-abilities', box)?.addEventListener('click', () => go('world', { tab: 'abilities' }));
+  $('#qk-open-chars', box)?.addEventListener('click', () => go('world', { tab: 'characters' }));
+
+  const toggleKits = $('#qk-toggle-kits', box);
+  if (toggleKits) toggleKits.onclick = () => { _quickShowKits = !_quickShowKits; VIEWS.quick.render(); };
+
   $$('[data-qk-cat]', box).forEach(btn => {
     btn.onclick = () => { _quickCat = btn.dataset.qkCat; VIEWS.quick.render(); };
   });
 
   const toggleAll = $('#qk-toggle-all', box);
   if (toggleAll) toggleAll.onclick = () => { _quickShowAll = !_quickShowAll; VIEWS.quick.render(); };
-  const jumpStep2 = $('#qk-jump-step2', box);
-  if (jumpStep2) jumpStep2.onclick = () => $('#qk-step-2', box)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   $$('[data-qk-kit]', box).forEach(btn => {
     btn.onclick = async () => {
@@ -472,50 +567,103 @@ function bindQuickView(box, novelId) {
       const next = applyStoryKitToGeneration(kit, g, 0);
       await quickPersist(novelId, next, { genre: kit.preset.genre || S.novel.genre, description: next.seed });
       if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
-      toast(`已套用「${kit.title}」，可直接往下定制或生成`, 'ok');
+      toast(`已将「${kit.title}」填入配方，可继续自由叠加词条`, 'ok');
     };
   });
 
-  /* 可视化捏书选项点击绑定 */
-  $$('[data-qk-lead]', box).forEach(btn => {
+  /* 多维 2 级分类展开/折叠 */
+  $$('[data-qk-group]', box).forEach(btn => {
+    btn.onclick = () => {
+      const key = btn.dataset.qkGroup;
+      if (_quickOpenGroups.has(key)) _quickOpenGroups.delete(key);
+      else _quickOpenGroups.add(key);
+      VIEWS.quick.render();
+    };
+  });
+
+  /* 点击内置词条（支持跨题材叠加与取消） */
+  $$('[data-qk-trait-dim]', box).forEach(btn => {
     btn.onclick = async () => {
+      if (S.novel?.id !== novelId) return;
+      const dimId = btn.dataset.qkTraitDim;
+      const val = btn.dataset.qkTraitVal;
       const g = GEN.state(S.novel);
-      const nextLead = quickToggleMulti(g.tags?.lead, btn.dataset.qkLead, 2);
-      await quickPersist(novelId, { tags: { ...(g.tags || {}), lead: nextLead } });
+      const cur = normalizeTraitMix(g.traitMix, g.tags);
+      const nextMix = toggleTraitInMix(cur, dimId, val);
+      await quickPersist(novelId, { traitMix: nextMix, tags: quickSyncTagsFromMix(g, nextMix) });
       if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
     };
   });
 
-  $$('[data-qk-cheat]', box).forEach(btn => {
+  /* 每个维度独立添加自定义词条 */
+  const submitCustom = async dimId => {
+    if (S.novel?.id !== novelId) return;
+    const input = $(`[data-qk-custom-input="${dimId}"]`, box);
+    const val = String(input?.value || '').trim();
+    if (!val) { toast('先输入你要添加的词条内容', 'warn'); input?.focus(); return; }
+    const g = GEN.state(S.novel);
+    const cur = normalizeTraitMix(g.traitMix, g.tags);
+    const nextMix = addCustomTraitToMix(cur, dimId, val);
+    await quickPersist(novelId, { traitMix: nextMix, tags: quickSyncTagsFromMix(g, nextMix) });
+    if (S.novel?.id === novelId && S.view === 'quick') {
+      VIEWS.quick.render();
+      toast('已加入自定义词条：' + val, 'ok');
+    }
+  };
+  $$('[data-qk-custom-btn]', box).forEach(btn => {
+    btn.onclick = () => submitCustom(btn.dataset.qkCustomBtn);
+  });
+  $$('[data-qk-custom-input]', box).forEach(input => {
+    input.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submitCustom(input.dataset.qkCustomInput);
+      }
+    });
+  });
+
+  /* 点击配方栏或自定义栏的 × 移除词条 */
+  $$('[data-qk-rm-dim]', box).forEach(btn => {
     btn.onclick = async () => {
+      if (S.novel?.id !== novelId) return;
+      const dimId = btn.dataset.qkRmDim;
+      const val = btn.dataset.qkRmVal;
+      const isCustom = btn.dataset.qkRmCustom === '1';
       const g = GEN.state(S.novel);
-      const val = btn.dataset.qkCheat;
-      const nextCheat = val === '无外挂纯智斗'
-        ? (Array.isArray(g.tags?.cheat) && g.tags.cheat.includes(val) ? [] : [val])
-        : quickToggleMulti((g.tags?.cheat || []).filter(x => x !== '无外挂纯智斗'), val, 2);
-      await quickPersist(novelId, { tags: { ...(g.tags || {}), cheat: nextCheat } });
+      const cur = normalizeTraitMix(g.traitMix, g.tags);
+      const nextMix = isCustom ? removeCustomTraitFromMix(cur, dimId, val) : toggleTraitInMix(cur, dimId, val);
+      await quickPersist(novelId, { traitMix: nextMix, tags: quickSyncTagsFromMix(g, nextMix) });
       if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
     };
   });
 
-  $$('[data-qk-romance]', box).forEach(btn => {
-    btn.onclick = async () => {
-      const g = GEN.state(S.novel);
-      const val = btn.dataset.qkRomance;
-      const nextRom = g.tags?.romance === val ? '' : val;
-      await quickPersist(novelId, { tags: { ...(g.tags || {}), romance: nextRom } });
+  const clearMixBtn = $('#qk-clear-mix', box);
+  if (clearMixBtn) {
+    clearMixBtn.onclick = async () => {
+      if (S.novel?.id !== novelId) return;
+      const empty = normalizeTraitMix({});
+      await quickPersist(novelId, { kitId: '', traitMix: empty, tags: quickSyncTagsFromMix(GEN.state(S.novel), empty) });
       if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
+      toast('已清空当前词条配方', 'ok');
     };
-  });
+  }
 
-  $$('[data-qk-hook]', box).forEach(btn => {
-    btn.onclick = async () => {
-      const g = GEN.state(S.novel);
-      const nextHooks = quickToggleMulti(quickHookList(g), btn.dataset.qkHook, 3);
-      await quickPersist(novelId, { tags: { ...(g.tags || {}), custom: nextHooks.join('、') } });
-      if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
-    };
-  });
+  const doSynth = async () => {
+    if (S.novel?.id !== novelId || typeof buildQuickSeedFromOptions !== 'function') return;
+    const g = GEN.state(S.novel);
+    const text = buildQuickSeedFromOptions(g);
+    await quickPersist(novelId, { seed: text });
+    const ta = $('#qk-seed', box);
+    if (ta) {
+      ta.value = text;
+      ta.focus();
+    }
+    toast('已按当前词条配方自动拼好开局梗概', 'ok');
+  };
+  const synthBtn = $('#qk-synth-seed', box);
+  if (synthBtn) synthBtn.onclick = doSynth;
+  const synthTop = $('#qk-synth-top', box);
+  if (synthTop) synthTop.onclick = doSynth;
 
   $$('[data-qk-rhythm]', box).forEach(btn => {
     btn.onclick = async () => {
@@ -531,19 +679,6 @@ function bindQuickView(box, novelId) {
       if (S.novel?.id === novelId && S.view === 'quick') VIEWS.quick.render();
     };
   });
-
-  const synthBtn = $('#qk-synth-seed', box);
-  if (synthBtn) {
-    synthBtn.onclick = async () => {
-      if (S.novel?.id !== novelId || typeof buildQuickSeedFromOptions !== 'function') return;
-      const g = GEN.state(S.novel);
-      const text = buildQuickSeedFromOptions(g);
-      await quickPersist(novelId, { seed: text });
-      const ta = $('#qk-seed', box);
-      if (ta) ta.value = text;
-      toast('已按你的选项自动拼好开局梗概', 'ok');
-    };
-  }
 
   const rollBtn = $('#qk-roll-seed', box);
   if (rollBtn) {
@@ -566,9 +701,10 @@ function bindQuickView(box, novelId) {
   if (askAgent) {
     askAgent.onclick = () => {
       const seed = ($('#qk-seed', box)?.value || '').trim();
-      const prompt = seed
-        ? `我想写这个故事，帮我给 3 个更有爽点和反转的开局方向（先只讨论，别直接写正文）：${seed}`
-        : '我是新手想开一本当下最受欢迎的爆款小说，给我 3 个让人停不下来的开局脑洞和主角人设，先只讨论方向。';
+      const mixText = typeof traitMixerBrief === 'function' ? traitMixerBrief(GEN.state(S.novel)) : '';
+      const prompt = seed || mixText
+        ? `我选好了这组混搭词条与灵感，帮我构思 3 个高爽点、强反差的开局冲突（先只讨论，别直接写正文）：\n${mixText}\n${seed}`
+        : '我是新手想开一本当下最受欢迎的爆款小说，给我 3 个让人停不下来的混搭词条组合与开局脑洞，先只讨论方向。';
       if (typeof agentAsk === 'function') agentAsk(prompt, true);
     };
   }

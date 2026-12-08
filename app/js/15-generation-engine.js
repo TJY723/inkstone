@@ -37,7 +37,7 @@ const GEN = (() => {
       changes = typeof patch === 'function' ? patch(old) : patch;
       next = { ...old, ...(changes || {}) };
       if (old.chapters.length && changes && !Object.prototype.hasOwnProperty.call(changes, 'stale')) {
-        if (['seed', 'instructions', 'chapterCount', 'setting', 'outline', 'styleId', 'perspective', 'pace', 'styleStrength', 'heroineCount', 'supportingCount', 'plotPace', 'villainType', 'villainDescription', 'ending', 'tags'].some(k =>
+        if (['seed', 'instructions', 'chapterCount', 'setting', 'outline', 'styleId', 'perspective', 'pace', 'styleStrength', 'heroineCount', 'supportingCount', 'plotPace', 'villainType', 'villainDescription', 'ending', 'tags', 'traitMix'].some(k =>
           Object.prototype.hasOwnProperty.call(changes, k) && JSON.stringify(changes[k]) !== JSON.stringify(old[k]))) next.stale = true;
       }
       if (typeof markGenerationDependencies === 'function') markGenerationDependencies(old, next, changes || {});
@@ -104,7 +104,8 @@ const GEN = (() => {
   }
 
   function validate(g) {
-    if (![g.seed,g.setting,g.outline].some(value=>String(value||'').trim()) && !(g.tags && g.tags.genre)) throw new Error('请先填写故事想法、设定或大纲，或选择题材标签。');
+    const hasMix = typeof traitMixerSummaryChips === 'function' && traitMixerSummaryChips(g.traitMix, g.tags).length > 0;
+    if (![g.seed,g.setting,g.outline].some(value=>String(value||'').trim()) && !(g.tags && g.tags.genre) && !hasMix) throw new Error('请先填写故事想法、设定或大纲，或选择题材标签。');
     if (!Number.isInteger(Number(g.chapterCount)) || Number(g.chapterCount) < 1 || Number(g.chapterCount) > MAXC) {
       throw new Error(`计划章数须为 1 到 ${MAXC} 的整数。`);
     }
@@ -149,7 +150,8 @@ const GEN = (() => {
 
   const cap = (value, size) => String(value || '').slice(0, size);
   const guide = (g, purpose) => (typeof writingGuide === 'function' ? '\n\n' + writingGuide(g, purpose) : '') +
-    (typeof tagGuide === 'function' ? '\n\n' + tagGuide({...g,taskSkillOverride:runtime.skillOverride}, purpose === 'chapters' ? 'plan' : purpose) : '');
+    (typeof tagGuide === 'function' ? '\n\n' + tagGuide({...g,taskSkillOverride:runtime.skillOverride}, purpose === 'chapters' ? 'plan' : purpose) : '') +
+    (typeof traitMixerBrief === 'function' && traitMixerBrief(g) ? '\n\n' + traitMixerBrief(g) : '');
   // 长篇只取附近章节，避免上下文被前几百章挤满
   const planWindow = (rows, from, to) => rows.slice(Math.max(0, from), Math.max(0, to)).map((r, i) => `${Math.max(0, from) + i + 1}. ${r.title}：${cap(r.summary, 400)}`).join('\n');
   const _isCandidateEntity = e => typeof isUnconfirmedEntity === 'function'

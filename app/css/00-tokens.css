@@ -122,6 +122,28 @@
   --ease: cubic-bezier(.23,1,.32,1);
   --fast: .15s var(--ease);
   --norm: .22s var(--ease);
+
+  /* ---------- 世界观视觉工作室（地图/能力表/关系网/数值条） ---------- */
+  --map-parchment-a: #fdfbf6;
+  --map-parchment-b: #efe8da;
+  --map-parchment-grid: #ddd4c3;
+  --map-parchment-border: #a8853f;
+  --map-tactical-a: #f4f7f9;
+  --map-tactical-b: #e6edf2;
+  --map-tactical-grid: #c9d5df;
+  --map-star-a: #161b26;
+  --map-star-b: #0e121a;
+  --map-star-grid: #273247;
+  --map-star-ink: #e8e4da;
+  --stat-bar-bg: #ebe6dc;
+  --stat-bar-fill: #345b87;
+  --radar-fill: rgba(52,91,135,.18);
+  --radar-stroke: #345b87;
+  --rel-ally: #2c745e;
+  --rel-mentor: #9a7432;
+  --rel-kin: #345b87;
+  --rel-rival: #a84f3a;
+  --rel-love: #9e4234;
 }
 
 /* ============================================================
@@ -193,4 +215,25 @@
   --sh-2: 0 1px 2px rgba(0,0,0,.28), 0 4px 14px rgba(0,0,0,.26);
   --sh-3: 0 2px 8px rgba(0,0,0,.32), 0 14px 34px rgba(0,0,0,.38);
   --sh-4: 0 8px 24px rgba(0,0,0,.46), 0 28px 64px rgba(0,0,0,.55);
+
+  --map-parchment-a: #24211c;
+  --map-parchment-b: #191714;
+  --map-parchment-grid: #332e27;
+  --map-parchment-border: #cfa357;
+  --map-tactical-a: #171d24;
+  --map-tactical-b: #11161c;
+  --map-tactical-grid: #25303c;
+  --map-star-a: #111520;
+  --map-star-b: #0b0d14;
+  --map-star-grid: #232d42;
+  --map-star-ink: #e4dfd6;
+  --stat-bar-bg: #2a2723;
+  --stat-bar-fill: #7ca4d4;
+  --radar-fill: rgba(124,164,212,.22);
+  --radar-stroke: #7ca4d4;
+  --rel-ally: #6bbd9e;
+  --rel-mentor: #e0b76d;
+  --rel-kin: #95b8e2;
+  --rel-rival: #d98772;
+  --rel-love: #c66858;
 }

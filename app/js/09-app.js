@@ -554,6 +554,7 @@ async function boot() {
   }
 
   await aiLoadCfg();
+  if (typeof imageAiLoadCfg === 'function') await imageAiLoadCfg();
   await loadPrompts();
   await loadNovels();
 
