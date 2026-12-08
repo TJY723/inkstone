@@ -1,6 +1,6 @@
-# Novel Studio Pro · 砚
+# Inkstone · 砚
 
-本地优先（Local-First）的长篇小说创作工作室。零后端、零打包构建、纯原生 HTML / CSS / ES2022 JavaScript，浏览器打开即可开始写书；所有作品、章节、设定、大纲、操作回执与 AI 对话记录均保存在本机 IndexedDB（`YanStudio`），不上传云端。
+本地优先（Local-First）的长篇小说 AI 创作工作室。零后端、零打包构建、纯原生 HTML / CSS / ES2022 JavaScript，浏览器打开即可开始写书；所有作品、章节、设定、大纲、操作回执与 AI 对话记录均保存在本机 IndexedDB（`YanStudio`），不上传云端。
 
 > **快速开始**：下载仓库后，Windows 用户直接双击根目录的 **`启动.bat`**，或用任意现代浏览器打开 **`start.html`** 点「开始写作」即可使用。
 
