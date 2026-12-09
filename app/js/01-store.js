@@ -711,6 +711,9 @@ async function createNovel(data) {
     ...(data.seed ? {generation:{seed:data.seed}} : {}),
     ...(data.worldSystem ? {worldSystem:data.worldSystem} : {}),
     ...(data.worldMap ? {worldMap:data.worldMap} : {}),
+    ...(data.visualStyle ? {visualStyle:data.visualStyle} : {}),
+    ...(data.coverImage ? {coverImage:data.coverImage} : {}),
+    ...(data.plotBranches ? {plotBranches:data.plotBranches} : {}),
     createdAt: now(), updatedAt: now()
   });
   await loadNovels();

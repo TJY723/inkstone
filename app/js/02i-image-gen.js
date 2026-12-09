@@ -221,8 +221,11 @@ function composeCharacterPortraitPrompt(entity, novel = {}, chapterNum = null, a
   const snap = typeof resolveCharacterSnapshotAtChapter === 'function'
     ? resolveCharacterSnapshotAtChapter(entity, chapterNum, allEntities)
     : null;
+  const vsPrefix = typeof visualStylePromptPrefix === 'function' ? visualStylePromptPrefix(novel) : '';
   const genre = novel?.genre || '小说';
-  const bits = [`${genre}小说角色单人立绘肖像`, `角色「${entity.name}」`];
+  const bits = [];
+  if (vsPrefix) bits.push(vsPrefix);
+  bits.push(`${genre}小说角色单人立绘肖像`, `角色「${entity.name}」`);
   if (snap?.role || entity.role) bits.push(`身份定位：${snap?.role || entity.role}`);
   if (snap?.appearance || entity.appearance) bits.push(`外貌衣着特征：${snap?.appearance || entity.appearance}`);
   else if (entity.description) bits.push(`气质与背景：${String(entity.description).slice(0, 140)}`);
@@ -239,8 +242,11 @@ function composeSceneImagePrompt({ novel = {}, chapter = null, excerpt = '', ent
   const rawText = String(excerpt || chapter?.content || chapter?.planSummary || chapter?.summary || '').trim();
   const focusText = rawText.slice(-1600);
   const chNum = chapterNum || Number(chapter?.orderNum) || null;
+  const vsPrefix = typeof visualStylePromptPrefix === 'function' ? visualStylePromptPrefix(novel) : '';
 
-  const bits = [`${novel?.genre || '小说'}影视级分镜剧照`];
+  const bits = [];
+  if (vsPrefix) bits.push(vsPrefix);
+  bits.push(`${novel?.genre || '小说'}影视级分镜剧照`);
   if (chapter?.locationId && byId.has(Number(chapter.locationId))) {
     const loc = byId.get(Number(chapter.locationId));
     bits.push(`场景地点：${loc.name}${loc.description ? `（${String(loc.description).slice(0, 100)}）` : ''}`);
@@ -266,8 +272,69 @@ function composeSceneImagePrompt({ novel = {}, chapter = null, excerpt = '', ent
 }
 
 function composeMapIllustrationPrompt(novel = {}, locations = []) {
+  const vsPrefix = typeof visualStylePromptPrefix === 'function' ? visualStylePromptPrefix(novel) : '';
   const names = (Array.isArray(locations) ? locations : []).slice(0, 10).map(l => `${l.name}${l.description ? `（${String(l.description).slice(0, 30)}）` : ''}`);
-  return `${novel?.genre || '架空'}世界观俯瞰手绘风高清世界大地图，山川河流城邦错落，展现核心区域：${names.join('、') || '主城与险境'}。温暖羊皮纸或高精度幻想舆图质感，画面纯净无杂乱汉字标注。`;
+  return `${vsPrefix ? vsPrefix + '。' : ''}${novel?.genre || '架空'}世界观俯瞰手绘风高清世界大地图，山川河流城邦错落，展现核心区域：${names.join('、') || '主城与险境'}。温暖羊皮纸或高精度幻想舆图质感，画面纯净无杂乱汉字标注。`;
+}
+
+function composeBookCoverPrompt(novel = {}, entities = []) {
+  const vsPrefix = typeof visualStylePromptPrefix === 'function' ? visualStylePromptPrefix(novel) : '';
+  const leads = (Array.isArray(entities) ? entities : []).filter(e => e.kind === 'character' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e))).slice(0, 2);
+  const leadTxt = leads.map(c => `${c.name}${c.appearance ? `（${String(c.appearance).slice(0, 70)}）` : ''}`).join('、');
+  return [
+    vsPrefix,
+    `${novel?.genre || '幻想'}长篇小说出版级艺术封面，意象取材自《${novel?.title || '未命名'}》`,
+    novel?.description ? `故事基调：${String(novel.description).slice(0, 160)}` : '',
+    leadTxt ? `核心人物气质：${leadTxt}` : '',
+    '竖幅出版封面构图，留出顶部视觉呼吸空间，高质感插画美学，画面中绝对不要生成任何书名文字或水印'
+  ].filter(Boolean).join('；');
+}
+
+function openVisualStyleBibleDialog(novel, onSaved) {
+  if (!novel) return;
+  const cur = typeof normalizeVisualStyle === 'function' ? normalizeVisualStyle(novel.visualStyle) : (novel.visualStyle || {});
+  const styles = ['电影写实厚涂', '东方水墨丹青', '日系轻小说赛璐璐', '暗黑哥特概念原画', '赛博霓虹胶片', '宫崎骏温润手绘'];
+  openDialog({
+    title: `视觉风格圣经 · ${novel.title || ''}`,
+    wide: true,
+    okText: '保存视觉规范',
+    body: `
+      <div class="ai-hint" style="margin-bottom:14px">
+        ${ICO.palette}
+        <span>一次定好全书的画风、色调与光线基调；此后生成的封面、角色立绘、世界舆图与剧情插画都会自动遵循这套视觉圣经，确保画风统一。</span>
+      </div>
+      <div class="field">
+        <label class="label">画风主基调（点击快选或自由输入）</label>
+        <div class="chips" style="margin-bottom:8px">${styles.map(s => `<button type="button" class="chip ${cur.artStyle === s ? 'on' : ''}" data-vs-art="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+        <input class="input" id="vs-art" value="${esc(cur.artStyle || '')}" placeholder="例：电影级概念原画，精致织物纹理与宋代器物美学">
+      </div>
+      <div class="row" style="gap:10px">
+        <div class="field" style="flex:1"><label class="label">主色彩与情绪</label><input class="input" id="vs-color" value="${esc(cur.colorMood || '')}" placeholder="例：暖青瓷灰配琥珀金，克制低饱和"></div>
+        <div class="field" style="flex:1"><label class="label">光影质感</label><input class="input" id="vs-light" value="${esc(cur.lighting || '')}" placeholder="例：雨夜湿润反光、柔焦侧逆光"></div>
+      </div>
+      <div class="row" style="gap:10px">
+        <div class="field" style="flex:1"><label class="label">时代与建筑服饰符号</label><input class="input" id="vs-era" value="${esc(cur.eraMotif || '')}" placeholder="例：近未来废土钢铁安全屋、机能防寒服"></div>
+        <div class="field" style="flex:1"><label class="label">视觉避忌（Negative）</label><input class="input" id="vs-neg" value="${esc(cur.negativeRules || '')}" placeholder="例：不要高饱和糖水色、不要水印文字"></div>
+      </div>`,
+    onOk: async () => {
+      const next = {
+        artStyle: dv('#vs-art'),
+        colorMood: dv('#vs-color'),
+        lighting: dv('#vs-light'),
+        eraMotif: dv('#vs-era'),
+        negativeRules: dv('#vs-neg')
+      };
+      const saved = await dbUpdateExisting('novels', novel.id, n => ({ ...n, visualStyle: next, updatedAt: now() }));
+      if (saved && S.novel?.id === novel.id) S.novel.visualStyle = saved.visualStyle;
+      if (typeof onSaved === 'function') await onSaved(next);
+      toast('全书视觉风格圣经已保存，后续生图将自动对齐风格', 'ok');
+    }
+  });
+  const dlg = $('#dialog');
+  $$('[data-vs-art]', dlg).forEach(b => b.onclick = () => {
+    $('#vs-art', dlg).value = b.dataset.vsArt;
+    $$('[data-vs-art]', dlg).forEach(x => x.classList.toggle('on', x === b));
+  });
 }
 
 /* ---------- 通用生图与上传弹窗 ---------- */
@@ -308,6 +375,7 @@ function openImageGenDialog({ title = 'AI 视觉生图', defaultPrompt = '', def
             <select class="select" id="img-gen-size">
               <option value="1024x1024" ${defaultSize === '1024x1024' ? 'selected' : ''}>1:1 方形（1024×1024）</option>
               <option value="768x1024" ${defaultSize === '768x1024' ? 'selected' : ''}>3:4 角色立绘（768×1024）</option>
+              <option value="800x1200" ${defaultSize === '800x1200' ? 'selected' : ''}>2:3 作品封面（800×1200）</option>
               <option value="1280x720" ${defaultSize === '1280x720' ? 'selected' : ''}>16:9 场景剧照 / 地图（1280×720）</option>
             </select>
           </div>

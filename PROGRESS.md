@@ -9,16 +9,29 @@
 - **当前阶段**：
   - **Sprint A**（Agent 改稿交互爽感升级，A0–A9）：**✅ 已完成**
   - **Sprint B1**（商业化画风、轻盈排版、双模式分流、多会话与去 AI 味，B1–B9）：**✅ 已完成**
-  - **Inkstone 2.0 标志性产品力升级**（自由词条拼装工坊 + 可视化世界观工作室（角色专属档案/能力体系图/多风格拖拽地图/物品流转台账/人物关系网）+ Image 2.6/Seedream 视觉生图联动 + 章节上下文精准校验）：**✅ 已完成并通过全量验收**
+  - **Inkstone 2.0 标志性产品力升级**（自由词条拼装工坊 + 可视化世界观工作室 + Image 2.6/Seedream 视觉生图联动 + 章节上下文精准校验）：**✅ 已完成**
+  - **Inkstone 3.0 全面生态重塑**（杂志级封面总览 + 四门渐进式火花工坊 + 势力格局与外交图 + 舆图势力版图/角色行动轨迹 + 交互式百科互链 + 交互式剧情树/平行 What-If 分支 + 视觉风格圣经 + 跨平台世界展示站 HTML / 酒馆 V2 PNG & JSON / Lorebook 导出）：**✅ 已完成并通过全量验收**
 - **最近一次实施负责人**：Antigravity
-- **最后更新时间**：2026-12-09
+- **最后更新时间**：2026-12-10
 - **当前验证基线**：
-  - `npm run check`：**PASS**（41 scripts，无重复全局声明，所有 HTML 资源引用通过）
-  - `npm test`：**419 / 419 PASS**（0 失败；含新增 `dev/tests/world-studio-mixer-image.test.cjs` 4 项核心测试与备份往返校验）
+  - `npm run check`：**PASS**（42 scripts，无重复全局声明，所有 HTML 资源引用通过）
+  - `npm test`：**423 / 423 PASS**（0 失败；含新增 `dev/tests/inkstone-ecosystem-redesign.test.cjs` 4 组全面生态测试）
   - `node dev/agent-acceptance/run.mjs zh 1440 900`：**22 / 22 PASS**
   - `node dev/agent-acceptance/run.mjs en 1440 900`：**23 / 23 PASS**（含 `Z1` 英文界面零残留中文）
   - `node dev/agent-acceptance/run.mjs zh 390 844`：**22 / 22 PASS**
-  - **真实 Chrome 实机巡检**：12 画面全量 0 控制台报错、0 横向溢出，并已逐张人工审视截图。
+  - **真实 Chrome 实机巡检**：7 组日/夜双主题全视图（杂志封面总览 / 势力格局 / 舆图版图与轨迹 / 并排剧情树与平行分支 / 跨平台导出弹窗）全量 **0 控制台报错、0 横向溢出**，并已逐张审视截图确认排版。
+
+### 2026-12-10 — Inkstone 3.0 渐进式世界构建、可视化图谱与跨平台生态上线
+- **杂志级总览与 4 门渐进式火花工坊（`app/js/04-view-dash.js`, `app/js/16b-view-quick.js`, `app/css/12-world-studio.css`）**：
+  - 总览升级为 2:3 作品封面 Hero + 四门渐进式起点（「从一句话 / 一个角色 / 一段关系 / 一个法则开始」→ `openSparkWeaverDialog` AI 推演并预览勾选入库，绝不强迫先填满长表单或静默写入）。
+- **视觉风格圣经与全书画风一致生图（`app/js/02j-world-ledger.js`, `app/js/02i-image-gen.js`）**：
+  - 作品级 `visualStyle`（画风、主色彩、光影、时代符号、视觉避忌）与 `coverImage` 持久化，并通过 `visualStylePromptPrefix` 自动注入作品封面（`800×1200`）、角色立绘、剧情插画与世界舆图生图词。
+- **独立百科图鉴互链、势力格局与舆图行动轨迹（`app/js/06-view-world.js`, `app/js/06b-world-studio.js`, `app/js/03b-ai-panel.js`, `app/js/08-view-misc.js`）**：
+  - 新增 `faction`（势力）结构化对象与「势力格局」工作室（影响力分布条、势力外交 SVG、成员/据点关联、纹章生图）；百科条目点击「详情」弹出 `openEntityShowcaseModal` 双向互链图鉴（`resolveEntityBacklinks`）；世界舆图新增「势力版图」投影与「角色行动轨迹」（`resolveCharacterTrajectory`）编号路径叠加；升级 `BACKUP_REFERENCES` 支持 `factionId` 备份外键重映射。
+- **交互式剧情树、平行分支与写作区联动（`app/js/07-view-plan.js`, `app/js/05-view-write.js`, `app/js/14-cmdk.js`）**：
+  - 大纲页支持「结构列表 / 剧情树与平行分支」双视图，并排呈现主线脉络与多条 `plotBranches` What-If 分支，支持节点分岔、AI 分支走向推演与确认合并主线；写作区状态台账抽屉整合立绘缩略图、势力标签、外貌锚点与快速生图。
+- **跨平台生态导出与展示站（`app/js/12c-world-export.js`, `app/js/12-export.js`, `app/index.html`, `app/js/i18n-en.js`）**：
+  - 新增单文件交互式 **HTML 世界展示站**（`buildWorldShowcaseHTML`，含搜索、日/夜切换、内置地图、势力与正文试读）、**角色图鉴 HTML**（`buildCharacterSheetHTML`）、**设定集 Markdown**、**SillyTavern World Info JSON**，以及完整符合 `chara_card_v2` 规范与 PNG `tEXt` `chara` 块 CRC32 校验的 **酒馆角色卡 V2 (JSON / PNG)**，并补齐 180+ 条英文翻译与单测/真机验证。
 
 ### 2026-12-09 — Inkstone 2.0 自由词条工坊 · 可视化世界观 · 视觉生图全面上线
 - **自由词条拼装工坊（`app/js/02h-story-kits.js`, `app/js/16b-view-quick.js`, `app/js/15-generation-engine.js`, `app/css/09-generation.css`）**：

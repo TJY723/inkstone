@@ -77,9 +77,9 @@ VIEWS.write = {
           <div class="editor-bar">
             <input class="editor-title" id="w-title" value="${esc(ch.title)}" placeholder="章节标题">
             <select class="select" id="w-location" title="本章发生地点（与世界舆图联动）" aria-label="本章发生地点" style="width:auto;max-width:150px;height:32px;min-height:32px;padding:0 10px;font-size:13px">
-              <option value="">📍 未绑定地点</option>
+              <option value="">未绑定地点</option>
               ${S.entities.filter(e => e.kind === 'location' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e))).map(l =>
-                `<option value="${l.id}" ${Number(ch.locationId) === l.id ? 'selected' : ''} data-i18n-skip>📍 ${esc(l.name)}</option>`).join('')}
+                `<option value="${l.id}" ${Number(ch.locationId) === l.id ? 'selected' : ''} data-i18n-skip>${esc(l.name)}</option>`).join('')}
             </select>
             <button class="btn btn-sm btn-ghost" id="w-state-card" title="查看本章人物状态、数值、持有物校验台账">状态台账</button>
             <button class="btn btn-sm btn-ghost" id="w-scene-img" title="总结本幕人物与地点，AI 生成场景画面">${ICO.spark}这一幕画面</button>
@@ -231,20 +231,42 @@ function bindWrite(box, ch) {
       stateDrawer.hidden = !open;
       if (open) {
         const chars = S.entities.filter(e => e.kind === 'character' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e)));
+        const factions = S.entities.filter(e => e.kind === 'faction' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e)));
         const chNum = Number(ch.orderNum) || 1;
-        const rows = chars.map(c => typeof resolveCharacterSnapshotAtChapter === 'function'
-          ? resolveCharacterSnapshotAtChapter(c, chNum, S.entities) : null).filter(Boolean);
+        const rows = chars.map(c => {
+          const snap = typeof resolveCharacterSnapshotAtChapter === 'function'
+            ? resolveCharacterSnapshotAtChapter(c, chNum, S.entities) : null;
+          if (!snap) return null;
+          const fac = c.factionId ? factions.find(f => f.id === Number(c.factionId)) : null;
+          return { ...snap, portrait: c.portrait || '', factionName: fac?.name || '' };
+        }).filter(Boolean);
         stateDrawer.innerHTML = rows.length
-          ? `<div class="sec-head" style="margin:0"><span class="sec-title">第 ${chNum} 章 · 角色状态与持有物校验卡</span><button type="button" class="btn btn-sm btn-ghost" id="w-open-world-char">在角色档案编辑</button></div>
+          ? `<div class="sec-head" style="margin:0;flex-wrap:wrap;gap:8px">
+               <span class="sec-title">第 ${chNum} 章 · 角色状态、形象锚点与持有物台账</span>
+               <div class="row-wrap">
+                 <button type="button" class="btn btn-sm btn-ai" id="w-drawer-scene">${ICO.spark}生成本幕插画</button>
+                 <button type="button" class="btn btn-sm btn-ghost" id="w-drawer-style">${ICO.palette}视觉风格圣经</button>
+                 <button type="button" class="btn btn-sm btn-ghost" id="w-open-world-char">在角色档案编辑</button>
+               </div>
+             </div>
              ${rows.slice(0, 6).map(r => `<div class="w-state-row" data-i18n-skip>
+               ${r.portrait ? `<img src="${esc(r.portrait)}" alt="${esc(r.name)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">` : ''}
                <b>${esc(r.name)}</b>
+               ${r.factionName ? `<span class="tag tag-line">${esc(r.factionName)}</span>` : ''}
                ${r.powerRank ? `<span class="tag tag-jade">${esc(r.powerRank)}</span>` : ''}
-               ${r.locationName ? `<span class="tag tag-line">📍 ${esc(r.locationName)}</span>` : ''}
+               ${r.locationName ? `<span class="tag tag-line">${ICO.pin} ${esc(r.locationName)}</span>` : ''}
                ${r.status ? `<span class="small muted">${esc(r.status)}</span>` : ''}
+               ${r.appearance ? `<span class="small muted">外貌：${esc(r.appearance.slice(0, 40))}</span>` : ''}
                ${r.itemsHeld.length ? `<span class="small">持有：${esc(r.itemsHeld.map(it => it.name).join('、'))}</span>` : ''}
              </div>`).join('')}`
-          : `<div class="small muted">尚未录入角色档案，可在「01 世界观 → 角色专属档案」完善人物数值与分章持有物。</div>`;
+          : `<div class="small muted">尚未录入角色档案，可在「世界观 → 角色图鉴」完善人物数值、外貌锚点与分章持有物。</div>`;
         $('#w-open-world-char', stateDrawer)?.addEventListener('click', () => go('world', { tab: 'characters' }));
+        $('#w-drawer-scene', stateDrawer)?.addEventListener('click', () => {
+          if (typeof openSceneVisualizerDialog === 'function') openSceneVisualizerDialog(ch);
+        });
+        $('#w-drawer-style', stateDrawer)?.addEventListener('click', () => {
+          if (typeof openVisualStyleBibleDialog === 'function') openVisualStyleBibleDialog(S.novel, () => VIEWS.write.render());
+        });
       }
     };
   }

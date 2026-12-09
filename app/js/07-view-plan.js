@@ -3,10 +3,13 @@
    故事结构节点 / AI 生成与重排 / 章节拆解
    ============================================================ */
 
+let _outlineViewMode = 'list'; // 'list' | 'tree'
+
 VIEWS.outline = {
   title: '大纲',
 
-  render() {
+  render(opt = {}) {
+    if (opt.mode && ['list', 'tree'].includes(opt.mode)) _outlineViewMode = opt.mode;
     const box = $('#view-outline');
 
     if (!S.novel) {
@@ -20,15 +23,22 @@ VIEWS.outline = {
 
     const done = S.outline.filter(o => o.status === 'done').length;
     const pct = S.outline.length ? done / S.outline.length : 0;
+    const showAside = _outlineViewMode !== 'tree';
 
     box.innerHTML = `
-    <div class="split with-aside">
+    <div class="split${showAside ? ' with-aside' : ''}">
       <div style="overflow-y:auto;min-height:0">
-        <div class="wrap">
-          <div class="vhead">
-            <span class="stage-eyebrow">第 02 步 · 先定故事大纲，最后再生成章节</span>
-            <h1>故事结构与大纲</h1>
-            <p>先把整部作品拆成清晰的故事节拍与分章大纲。大纲确认后，再按大纲生成章节并动笔写作。</p>
+        <div class="wrap${showAside ? '' : ' ws-studio-wrap'}">
+          <div class="vhead" style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+            <div>
+              <span class="stage-eyebrow">第 02 步 · 先定故事大纲，也支持探索平行剧情线</span>
+              <h1>故事结构、剧情树与平行分支</h1>
+              <p>用清晰节点规划主线脉络，绑定世界舆图地点；也可以随时开启平行 What-If 分支推演不同剧情走向。</p>
+            </div>
+            <div class="seg" role="group" aria-label="大纲视图模式">
+              <button type="button" class="${_outlineViewMode === 'list' ? 'on' : ''}" data-ol-mode="list">${ICO.layers} 结构列表</button>
+              <button type="button" class="${_outlineViewMode === 'tree' ? 'on' : ''}" data-ol-mode="tree">${ICO.branch} 剧情树与平行分支</button>
+            </div>
           </div>
 
           <div class="ai-block" style="margin-bottom:22px">
@@ -42,12 +52,13 @@ VIEWS.outline = {
               <button class="chip" data-ol-gen="8">${ICO.spark}生成 8 节大纲</button>
               <button class="chip" data-ol-gen="12">${ICO.spark}生成 12 节大纲</button>
               <button class="chip" data-ol-new-node>手动添加节点</button>
+              <button class="chip" id="ol-new-branch">${ICO.branch}探索平行分支</button>
               ${S.outline.length ? `<button class="chip" data-ol-chapters>${ICO.spark}按大纲建章节</button>` : ''}
               ${S.outline.length ? `<button class="chip" data-ol-clear style="border-color:#e8d3c9;color:var(--clay)">清空结构</button>` : ''}
             </div>
           </div>
 
-          ${S.outline.length ? `
+          ${_outlineViewMode === 'tree' ? `<div id="ol-tree-board"></div>` : (S.outline.length ? `
             <div class="sec-head">
               <span class="sec-title">结构节点 · ${S.outline.length}</span>
               <span style="font-size:12px;color:var(--ink-mute)" class="tnum">${done} / ${S.outline.length} 已落笔</span>
@@ -59,7 +70,7 @@ VIEWS.outline = {
                 <div class="node ${o.status === 'done' ? 'done' : ''}">
                   <div class="node-num">${i + 1}</div>
                   <div class="node-body">
-                    <h4 data-i18n-skip>${esc(o.title)}${loc ? ` <span class="tag tag-jade" style="font-size:11.5px;margin-left:6px">📍 ${esc(loc.name)}</span>` : ''}</h4>
+                    <h4 data-i18n-skip>${esc(o.title)}${loc ? ` <span class="tag tag-jade" style="font-size:11.5px;margin-left:6px">${ICO.pin} ${esc(loc.name)}</span>` : ''}</h4>
                     <p data-i18n-skip>${esc(o.summary || '')}</p>
                   </div>
                   <div class="node-status" style="display:flex;gap:6px;align-items:flex-start">
@@ -84,11 +95,11 @@ VIEWS.outline = {
               `<div class="row-center">
                 <button class="btn btn-primary" id="ol-ai-gen">${ICO.spark}定制生成故事大纲</button>
                 <button class="btn" id="ol-manual-first">${ICO.plus}手动添加第一节</button>
-              </div>`)}
+              </div>`))}
         </div>
       </div>
 
-      ${aiPanel({
+      ${showAside ? aiPanel({
         title: '结构参谋',
         actions: [
           { label: '生成故事结构', act: 'outline' },
@@ -113,10 +124,11 @@ VIEWS.outline = {
           <div class="hr"></div>
           <div class="sec-head"><span class="sec-title">结构提示</span></div>
           <div class="ai-hint">${ICO.info}<span>${outlineAdvice()}</span></div>`
-      })}
+      }) : ''}
     </div>`;
 
     bindOutline();
+    if (_outlineViewMode === 'tree') renderPlotTreeBoard($('#ol-tree-board', box));
   }
 };
 
@@ -129,6 +141,12 @@ function outlineAdvice() {
 }
 
 function bindOutline() {
+  $$('[data-ol-mode]').forEach(b => b.onclick = () => {
+    _outlineViewMode = b.dataset.olMode;
+    renderView('outline');
+  });
+  const nb = $('#ol-new-branch');
+  if (nb) nb.onclick = () => openNewPlotBranchDialog();
   const add=$('[data-ol-new-node]');if(add)add.onclick=()=>editOutlineNode();
   $$('[data-ol-edit]').forEach(b=>b.onclick=()=>editOutlineNode(S.outline.find(o=>o.id===Number(b.dataset.olEdit))));
   $$('[data-ol-gen]').forEach(b => b.onclick = () => openOutlineGenDialog(+b.dataset.olGen));
@@ -515,4 +533,218 @@ function outlineToChapters() {
       }
       toast(`已新建 ${missing.length} 章`, 'ok');
     }, '新建');
+}
+
+/* ---------- 交互式剧情树与平行分支（Plot Tree & Parallel What-If Branches） ---------- */
+function renderPlotTreeBoard(container) {
+  if (!container || !S.novel) return;
+  const branches = typeof normalizePlotBranches === 'function' ? normalizePlotBranches(S.novel.plotBranches) : [];
+  const locs = S.entities.filter(e => e.kind === 'location' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e)));
+
+  container.innerHTML = `
+    <div class="pt-board">
+      <div class="sec-head" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div>
+          <span class="sec-title">剧情树与平行分支推演</span>
+          <p class="small muted" style="margin-top:3px">左侧为主线骨干，右侧为分岔出的平行 What-If 支线；推演满意后可一键将某条分支合并为主线结构。</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="pt-add-branch">${ICO.branch}开启平行分支</button>
+      </div>
+      <div class="pt-lanes">
+        <div class="pt-lane pt-lane-main">
+          <div class="pt-lane-head">
+            <span class="tag tag-jade">主线剧情脉络</span>
+            <span class="small muted tnum">${S.outline.length} 节</span>
+          </div>
+          ${S.outline.length ? S.outline.map((o, i) => {
+            const loc = o.locationId ? locs.find(l => l.id === Number(o.locationId)) : null;
+            const forksHere = branches.filter(b => Number(b.forkChapterOrder) === (i + 1));
+            return `<div class="pt-node-card ${o.status === 'done' ? 'done' : ''}" data-i18n-skip>
+              <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
+                <b style="font-size:13.5px">第 ${i + 1} 节 · ${esc(o.title)}</b>
+                ${loc ? `<span class="tag tag-jade">${ICO.pin} ${esc(loc.name)}</span>` : ''}
+              </div>
+              <p class="small muted" style="margin:0 0 8px;line-height:1.55">${esc((o.summary || '').slice(0, 120))}</p>
+              <div class="row-wrap">
+                <button type="button" class="btn btn-sm btn-ghost" data-pt-fork="${i + 1}">${ICO.branch}从此分岔</button>
+                <button type="button" class="btn btn-sm" data-ol-edit="${o.id}">编辑</button>
+                ${forksHere.length ? `<span class="tag tag-gild">${forksHere.length} 条分支</span>` : ''}
+              </div>
+            </div>`;
+          }).join('') : `<div class="small muted" style="padding:14px">主线尚无大纲节点，点击上方「生成 8 节大纲」或「手动添加节点」起步。</div>`}
+        </div>
+
+        ${branches.length ? branches.map(br => `
+          <div class="pt-lane pt-lane-branch" data-br-id="${esc(br.id)}">
+            <div class="pt-lane-head">
+              <div>
+                <span class="tag tag-gild">第 ${br.forkChapterOrder} 节起 · 平行分支</span>
+                <h4 style="margin:6px 0 2px;font-family:var(--font-serif)" data-i18n-skip>${esc(br.name)}</h4>
+                ${br.premise ? `<p class="small muted" style="margin:0" data-i18n-skip>${esc(br.premise)}</p>` : ''}
+              </div>
+            </div>
+            <div style="display:grid;gap:8px;margin:10px 0">
+              ${(br.nodes || []).map((bn, idx) => `
+                <div class="pt-node-card" data-i18n-skip>
+                  <b style="font-size:13px">分支 ${idx + 1} · ${esc(bn.title)}</b>
+                  <p class="small muted" style="margin:4px 0 0;line-height:1.55">${esc(bn.summary || '')}</p>
+                </div>`).join('') || `<div class="small muted">尚未添加分支节点，可点击下方手动加节或 AI 推演走向。</div>`}
+            </div>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-sm" data-br-add-node="${esc(br.id)}">${ICO.plus}加节点</button>
+              <button type="button" class="btn btn-sm btn-ai" data-br-ai="${esc(br.id)}">${ICO.spark}AI 推演分支走向</button>
+              <button type="button" class="btn btn-sm btn-primary" data-br-adopt="${esc(br.id)}">采纳为主线后续</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-br-del="${esc(br.id)}">删除</button>
+            </div>
+          </div>`).join('') : `
+          <div class="pt-lane pt-lane-empty">
+            <div class="empty" style="padding:26px 16px">
+              <div class="empty-ico">${ICO.branch}</div>
+              <h3>探索另一种故事可能</h3>
+              <p>随时从主线任意一节分岔出平行路线（What-If），AI 会按分支前提推演后续发展，而不影响已有主线。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="pt-add-branch2">${ICO.branch}创建第一条平行分支</button>
+            </div>
+          </div>`}
+      </div>
+    </div>`;
+
+  const openBranch = forkOrder => openNewPlotBranchDialog(forkOrder);
+  $('#pt-add-branch', container)?.addEventListener('click', () => openBranch(Math.max(1, S.outline.length)));
+  $('#pt-add-branch2', container)?.addEventListener('click', () => openBranch(Math.max(1, S.outline.length)));
+  $$('[data-pt-fork]', container).forEach(b => b.onclick = () => openBranch(Number(b.dataset.ptFork) || 1));
+  $$('[data-ol-edit]', container).forEach(b => b.onclick = () => editOutlineNode(S.outline.find(o => o.id === Number(b.dataset.olEdit))));
+
+  $$('[data-br-add-node]', container).forEach(b => b.onclick = () => {
+    const br = branches.find(x => x.id === b.dataset.brAddNode);
+    if (!br) return;
+    openDialog({
+      title: `为「${br.name}」添加分支节拍`,
+      okText: '添加',
+      body: `
+        <div class="field"><label class="label">分支节标题</label><input class="input" id="bn-title" placeholder="例：雨夜倒戈"></div>
+        <div class="field"><label class="label">情节走向摘要</label><textarea class="textarea" id="bn-sum" rows="3" placeholder="在这个分支假设下接下来发生了什么"></textarea></div>`,
+      onOk: async () => {
+        const title = dv('#bn-title'), summary = dv('#bn-sum');
+        if (!title) { toast('请填写节点标题', 'err'); return false; }
+        const next = branches.map(x => x.id === br.id ? { ...x, nodes: [...(x.nodes || []), { id: uid(), title, summary }] } : x);
+        await dbUpdateExisting('novels', S.novel.id, n => ({ ...n, plotBranches: next, updatedAt: now() }));
+        S.novel.plotBranches = next;
+        renderPlotTreeBoard(container);
+        toast('已添加分支节拍', 'ok');
+      }
+    });
+  });
+
+  $$('[data-br-ai]', container).forEach(b => b.onclick = async () => {
+    const br = branches.find(x => x.id === b.dataset.brAi);
+    if (!br) return;
+    const connected = AI.cfg.provider === 'openai-compatible' && !!String(AI.cfg.endpoint || '').trim() && !!String(AI.cfg.model || '').trim();
+    if (!connected) { toast('请先在设置中配置 AI 模型接口后再推演', 'warn'); return; }
+    b.disabled = true;
+    const prevTxt = b.textContent;
+    b.textContent = '推演中…';
+    try {
+      const anchor = S.outline.slice(0, br.forkChapterOrder).map((o, i) => `第${i + 1}节 ${o.title}：${o.summary}`).join('\n');
+      const raw = await aiGenerate({
+        novelId: S.novel.id,
+        intent: 'plot-branch',
+        purpose: 'outline',
+        system: '你是擅长剧情分支推演的故事结构师。必须输出纯 JSON 数组。',
+        user: [
+          `作品：《${S.novel.title}》（${S.novel.genre || ''}）`,
+          anchor ? `主线前序节点：\n${anchor}` : '',
+          `平行分支名称：${br.name}`,
+          `分支分岔假设：${br.premise || '主角做出了截然不同的选择'}`,
+          '请从该分岔点起，推演接下来 3 节分支剧情节点，严格输出纯 JSON 数组：[{"title":"节标题","summary":"80字内冲突与因果发展"}]'
+        ].filter(Boolean).join('\n\n'),
+        maxTokens: 1000,
+        temperature: 0.78
+      });
+      const clean = String(raw || '').replace(/```json\s*/gi, '').replace(/```/g, '').trim();
+      const arr = JSON.parse(clean.slice(clean.indexOf('['), clean.lastIndexOf(']') + 1));
+      const drafted = (Array.isArray(arr) ? arr : []).filter(x => x && x.title).map(x => ({ id: uid(), title: String(x.title), summary: String(x.summary || '') }));
+      if (!drafted.length) throw new Error('模型未返回有效分支节拍');
+      const next = branches.map(x => x.id === br.id ? { ...x, nodes: [...(x.nodes || []), ...drafted] } : x);
+      await dbUpdateExisting('novels', S.novel.id, n => ({ ...n, plotBranches: next, updatedAt: now() }));
+      S.novel.plotBranches = next;
+      renderPlotTreeBoard(container);
+      toast(`已为分支推演 ${drafted.length} 个节拍`, 'ok');
+    } catch (e) {
+      toast('分支推演失败：' + (e.message || e), 'err');
+      b.disabled = false;
+      b.textContent = prevTxt;
+    }
+  });
+
+  $$('[data-br-adopt]', container).forEach(b => b.onclick = () => {
+    const br = branches.find(x => x.id === b.dataset.brAdopt);
+    if (!br || !(br.nodes || []).length) { toast('该分支还没有具体节拍，请先添加或 AI 推演', 'warn'); return; }
+    confirmDialog('将分支采纳为主线后续', `将「${br.name}」中的 ${br.nodes.length} 个分支节拍追加并入当前主线大纲（原有章节始终保留）。确定继续？`, async () => {
+      const novelId = S.novel.id;
+      let order = Math.max(0, ...S.outline.map(o => Number(o.orderNum) || 0));
+      for (const bn of br.nodes) {
+        order += 1;
+        await dbAdd('outline', {
+          novelId,
+          title: bn.title,
+          summary: bn.summary || '',
+          orderNum: order,
+          status: 'pending',
+          createdAt: now(),
+          updatedAt: now()
+        });
+      }
+      const next = branches.map(x => x.id === br.id ? { ...x, status: 'merged' } : x);
+      await dbUpdateExisting('novels', novelId, n => ({ ...n, plotBranches: next, updatedAt: now() }));
+      S.novel.plotBranches = next;
+      await loadNovelData();
+      _outlineViewMode = 'list';
+      renderView('outline');
+      toast(`已将 ${br.nodes.length} 个分支节拍并入主线大纲`, 'ok');
+    }, '确认并入');
+  });
+
+  $$('[data-br-del]', container).forEach(b => b.onclick = () => {
+    const br = branches.find(x => x.id === b.dataset.brDel);
+    if (!br) return;
+    confirmDialog('删除平行分支', `确定删除分支「${esc(br.name)}」？`, async () => {
+      const next = branches.filter(x => x.id !== br.id);
+      await dbUpdateExisting('novels', S.novel.id, n => ({ ...n, plotBranches: next, updatedAt: now() }));
+      S.novel.plotBranches = next;
+      renderPlotTreeBoard(container);
+      toast('已删除分支', 'ok');
+    });
+  });
+}
+
+function openNewPlotBranchDialog(defaultForkOrder = 1) {
+  if (!S.novel) return;
+  const maxBeat = Math.max(1, S.outline.length);
+  openDialog({
+    title: '开启平行分支 (What-If)',
+    okText: '创建分支',
+    body: `
+      <div class="field"><label class="label">分支名称 <span class="req">*</span></label><input class="input" id="pb-name" placeholder="例：如果主角在第 3 节没有交出信物"></div>
+      <div class="field"><label class="label">从主线第几节分岔</label><input class="input" id="pb-fork" type="number" min="1" max="${maxBeat}" value="${Math.min(maxBeat, Math.max(1, defaultForkOrder))}"></div>
+      <div class="field"><label class="label">分岔假设与变数前提</label><textarea class="textarea" id="pb-prem" rows="3" placeholder="这个决定会如何颠覆原本的人物命运或势力关系？"></textarea></div>`,
+    onOk: async () => {
+      const name = dv('#pb-name');
+      if (!name) { toast('请填写分支名称', 'err'); return false; }
+      const existing = typeof normalizePlotBranches === 'function' ? normalizePlotBranches(S.novel.plotBranches) : [];
+      const next = [...existing, {
+        id: uid(),
+        name,
+        forkChapterOrder: Math.max(1, parseInt(dv('#pb-fork'), 10) || 1),
+        premise: dv('#pb-prem'),
+        status: 'exploring',
+        nodes: [],
+        createdAt: now()
+      }];
+      await dbUpdateExisting('novels', S.novel.id, n => ({ ...n, plotBranches: next, updatedAt: now() }));
+      S.novel.plotBranches = next;
+      _outlineViewMode = 'tree';
+      renderView('outline');
+      toast('平行分支已创建', 'ok');
+    }
+  });
 }

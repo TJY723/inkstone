@@ -5,6 +5,7 @@
 
 const KINDS = [
   { k: 'character', label: '人物', ico: ICO.user },
+  { k: 'faction',   label: '势力', ico: ICO.shield },
   { k: 'location',  label: '地点', ico: ICO.pin },
   { k: 'item',      label: '物品', ico: ICO.box },
   { k: 'rule',      label: '规则', ico: ICO.scale },
@@ -13,7 +14,7 @@ const KINDS = [
 
 let _worldFilter = 'all';
 let _worldQuery  = '';
-let _worldTab    = 'cards'; // cards | characters | abilities | map | items | graph
+let _worldTab    = 'cards'; // cards | characters | factions | abilities | map | items | graph
 let _worldSelectedCharId = null;
 let _worldSelectedLocId  = null;
 let _worldScrubChapter   = null; // null = 最新综合状态
@@ -24,7 +25,7 @@ VIEWS.world = {
 
   render(opt = {}) {
     const box = $('#view-world');
-    if (opt.tab && ['cards', 'characters', 'abilities', 'map', 'items', 'graph'].includes(opt.tab)) {
+    if (opt.tab && ['cards', 'characters', 'factions', 'abilities', 'map', 'items', 'graph'].includes(opt.tab)) {
       _worldTab = opt.tab;
     }
     if (opt.entityId != null) {
@@ -42,17 +43,19 @@ VIEWS.world = {
       return;
     }
 
-    const charCnt = S.entities.filter(e => e.kind === 'character').length;
-    const locCnt  = S.entities.filter(e => e.kind === 'location').length;
-    const itemCnt = S.entities.filter(e => e.kind === 'item').length;
-    const tierCnt = S.novel.worldSystem?.tiers?.length || 0;
+    const charCnt    = S.entities.filter(e => e.kind === 'character').length;
+    const factionCnt = S.entities.filter(e => e.kind === 'faction').length;
+    const locCnt     = S.entities.filter(e => e.kind === 'location').length;
+    const itemCnt    = S.entities.filter(e => e.kind === 'item').length;
+    const tierCnt    = S.novel.worldSystem?.tiers?.length || 0;
     const tabs = [
-      { id: 'cards',      label: '设定总览',         ico: ICO.world, count: S.entities.length },
-      { id: 'characters', label: '角色专属档案',     ico: ICO.user,  count: charCnt },
-      { id: 'abilities',  label: '能力与特殊设定',   ico: ICO.scale, count: tierCnt },
-      { id: 'map',        label: '世界舆图',         ico: ICO.pin,   count: locCnt },
-      { id: 'items',      label: '物品流转',         ico: ICO.box,   count: itemCnt },
-      { id: 'graph',      label: '人物关系网',       ico: ICO.flow,  count: charCnt }
+      { id: 'cards',      label: '百科图鉴',     ico: ICO.world,  count: S.entities.length },
+      { id: 'characters', label: '角色图鉴',     ico: ICO.user,   count: charCnt },
+      { id: 'factions',   label: '势力格局',     ico: ICO.shield, count: factionCnt },
+      { id: 'map',        label: '世界舆图',     ico: ICO.pin,    count: locCnt },
+      { id: 'abilities',  label: '能力法则',     ico: ICO.scale,  count: tierCnt },
+      { id: 'items',      label: '物品流转',     ico: ICO.box,    count: itemCnt },
+      { id: 'graph',      label: '关系图谱',     ico: ICO.flow,   count: charCnt }
     ];
 
     const showAside = _worldTab === 'cards';
@@ -60,10 +63,16 @@ VIEWS.world = {
     <div class="split${showAside ? ' with-aside' : ''}">
       <div style="overflow-y:auto;min-height:0">
         <div class="wrap${showAside ? '' : ' ws-studio-wrap'}">
-          <div class="vhead">
-            <span class="stage-eyebrow">第 01 步 · 先搭世界地图、能力体系与角色档案，再定大纲与章节</span>
-            <h1>${ICO.world}可视化世界观工作室</h1>
-            <p>沉淀世界法则、能力阶位数值、世界舆图、角色全周期状态与物品流转；生成每章时都会据此精确校验，支持生图可视化。</p>
+          <div class="vhead" style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap">
+            <div>
+              <span class="stage-eyebrow">世界工坊 · 结构化百科、视觉风格与动态图谱</span>
+              <h1>${ICO.world}可视化世界观工作室</h1>
+              <p>所有角色、势力、地点、器物与规则彼此互链并随剧情实时演化，可随时生成立绘/舆图与导出世界展示站。</p>
+            </div>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-sm" id="wo-style-bible">${ICO.palette}视觉风格圣经</button>
+              <button type="button" class="btn btn-sm btn-primary" id="wo-export-site">${ICO.globe}导出展示站</button>
+            </div>
           </div>
 
           <div class="ws-tabs" role="tablist" aria-label="世界观子模块">
@@ -118,6 +127,10 @@ VIEWS.world = {
         renderView('world');
       };
     });
+    const styleBtn = $('#wo-style-bible', box);
+    if (styleBtn) styleBtn.onclick = () => openVisualStyleBibleDialog(S.novel, () => renderView('world'));
+    const expSiteBtn = $('#wo-export-site', box);
+    if (expSiteBtn) expSiteBtn.onclick = () => openExportDialog();
     const nextOl = $('#wo-next-outline', box);
     if (nextOl) nextOl.onclick = () => go('outline');
 
@@ -283,7 +296,7 @@ function bindEntityCards() {
 
   $$('[data-view-ent]').forEach(b => b.onclick = () => {
     const e = S.entities.find(x => x.id === +b.dataset.viewEnt);
-    if (e) entityDialog(e);
+    if (e) openEntityShowcaseModal(e);
   });
 
   $$('[data-ai-ent]').forEach(b => b.onclick = () => {
@@ -320,11 +333,91 @@ function refreshAdvice() {
 /* ---------- 定制生成一类设定：意图确认 → 生成预览 → 勾选入库 ---------- */
 const WORLD_GEN_ROLES = {
   character: ['核心配角', '立体反派', '关键引路人', '灰色中间人', '市井小人物'],
+  faction:   ['顶级皇朝 / 官方机构', '隐秘宗门 / 地下组织', '商业财团 / 商会', '异端反叛阵营'],
   location:  ['核心主舞台', '隐秘据点', '险地禁地', '日常落脚点'],
   item:      ['关键线索信物', '核心武器道具', '代价型奇物'],
   rule:      ['能力与力量法则', '社会秩序规矩', '禁忌与代价'],
   event:     ['旧案与隐情', '重大转折变故', '势力冲突事件']
 };
+
+/* ---------- 交互式百科词条展示模态窗（双向引用 + 快速跳转） ---------- */
+function openEntityShowcaseModal(ent) {
+  if (!ent) return;
+  const meta = KINDS.find(x => x.k === ent.kind) || KINDS[0];
+  const links = typeof resolveEntityBacklinks === 'function'
+    ? resolveEntityBacklinks(ent, S.entities, S.chapters, S.outline)
+    : { linkedEntities: [], chapters: [], outlineBeats: [] };
+  const parentFaction = ent.factionId ? S.entities.find(x => x.id === Number(ent.factionId)) : null;
+
+  openDialog({
+    title: `${meta.label}百科图鉴 · ${ent.name}`,
+    wide: true,
+    okText: '编辑设定',
+    cancelText: '关闭',
+    body: `
+      <div class="ws-showcase-modal">
+        <div class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap">
+          ${ent.portrait ? `<img src="${esc(ent.portrait)}" alt="${esc(ent.name)}" style="width:116px;height:154px;object-fit:cover;border-radius:10px;border:1px solid var(--line)">` : ''}
+          <div style="flex:1;min-width:240px">
+            <div class="row-wrap" style="margin-bottom:8px" data-i18n-skip>
+              <span class="tag tag-jade">${esc(meta.label)}</span>
+              ${ent.role ? `<span class="tag tag-line">${esc(ent.role)}</span>` : ''}
+              ${ent.powerRank ? `<span class="tag tag-gild">${esc(ent.powerRank)}</span>` : ''}
+              ${parentFaction ? `<button type="button" class="tag tag-line" data-jump-ent="${parentFaction.id}">${esc(parentFaction.name)}</button>` : ''}
+            </div>
+            <p class="ws-user-text" style="line-height:1.85;color:var(--ink)" data-i18n-skip>${esc(ent.description || '（暂无描述）')}</p>
+            ${ent.appearance ? `<p class="small muted" style="margin-top:8px" data-i18n-skip><b>视觉形象：</b>${esc(ent.appearance)}</p>` : ''}
+          </div>
+        </div>
+        <div class="hr"></div>
+        <div style="display:grid;gap:12px">
+          <div>
+            <div class="sec-title" style="margin-bottom:6px">关联实体与互链 (${links.linkedEntities.length})</div>
+            <div class="row-wrap">
+              ${links.linkedEntities.length
+                ? links.linkedEntities.map(le => `<button type="button" class="chip" data-jump-ent="${le.id}" data-i18n-skip>${esc(le.name)} · ${esc(kindLabel(le.kind))}</button>`).join('')
+                : '<span class="small muted">尚未关联其他人物、势力或地点</span>'}
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="sec-title" style="margin-bottom:6px">提及章节 (${links.chapters.length})</div>
+              <div class="row-wrap">
+                ${links.chapters.length
+                  ? links.chapters.slice(0, 8).map(ch => `<button type="button" class="btn btn-sm btn-ghost" data-jump-ch="${ch.id}" data-i18n-skip>${esc(ch.title)}</button>`).join('')
+                  : '<span class="small muted">正文中尚未提及</span>'}
+              </div>
+            </div>
+            <div>
+              <div class="sec-title" style="margin-bottom:6px">涉及大纲节点 (${links.outlineBeats.length})</div>
+              <div class="row-wrap">
+                ${links.outlineBeats.length
+                  ? links.outlineBeats.slice(0, 8).map(ob => `<button type="button" class="btn btn-sm btn-ghost" data-jump-outline="${ob.id}" data-i18n-skip>${esc(ob.title)}</button>`).join('')
+                  : '<span class="small muted">大纲中尚未涉及</span>'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`,
+    onOk: () => {
+      setTimeout(() => entityDialog(ent), 20);
+    }
+  });
+
+  const dlg = $('#dialog');
+  $$('[data-jump-ent]', dlg).forEach(b => b.onclick = () => {
+    const target = S.entities.find(x => x.id === Number(b.dataset.jumpEnt));
+    if (target) openEntityShowcaseModal(target);
+  });
+  $$('[data-jump-ch]', dlg).forEach(b => b.onclick = () => {
+    const ch = S.chapters.find(x => x.id === Number(b.dataset.jumpCh));
+    if (ch) { closeDialog?.(); S.chapter = ch; go('write'); }
+  });
+  $$('[data-jump-outline]', dlg).forEach(b => b.onclick = () => {
+    closeDialog?.();
+    go('outline');
+  });
+}
 
 function worldOnline() {
   return AI.cfg.provider === 'openai-compatible' && !!String(AI.cfg.endpoint || '').trim() && !!String(AI.cfg.model || '').trim();

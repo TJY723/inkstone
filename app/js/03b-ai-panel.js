@@ -331,7 +331,7 @@ function genNames(genre, what, count, seed) {
 }
 
 function kindLabel(k) {
-  return ({ character:'人物', location:'地点', item:'物品', rule:'规则',
+  return ({ character:'人物', faction:'势力', location:'地点', item:'物品', rule:'规则',
             event:'事件', note:'资料', outline:'大纲' })[k] || k;
 }
 

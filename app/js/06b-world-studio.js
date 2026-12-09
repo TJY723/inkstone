@@ -8,6 +8,9 @@
    ============================================================ */
 
 const WORLD_STUDIO = (() => {
+  let _worldShowTerritories = true;
+  let _worldTrajectoryCharId = '';
+
   const _relColors = {
     '同盟': 'var(--rel-ally)', '同伴': 'var(--rel-ally)', '搭档': 'var(--rel-ally)', '好友': 'var(--rel-ally)', '挚友': 'var(--rel-ally)',
     '师徒': 'var(--rel-mentor)', '师父': 'var(--rel-mentor)', '徒弟': 'var(--rel-mentor)', '同门': 'var(--rel-mentor)',
@@ -90,6 +93,8 @@ const WORLD_STUDIO = (() => {
     const ledger = typeof normalizeTimelineLedger === 'function' ? normalizeTimelineLedger(sel.timelineLedger) : [];
     const stats = snap?.stats || [];
     const locs = _confirmed('location');
+    const factions = _confirmed('faction');
+    const charFaction = sel.factionId ? factions.find(f => f.id === Number(sel.factionId)) : null;
 
     box.innerHTML = `
       <div class="ws-char-layout">
@@ -141,11 +146,16 @@ const WORLD_STUDIO = (() => {
                   <h2 data-i18n-skip>${esc(sel.name)}</h2>
                   <div class="row-wrap" style="margin-top:6px" data-i18n-skip>
                     ${snap?.role ? `<span class="tag tag-line">${esc(snap.role)}</span>` : ''}
+                    ${charFaction ? `<span class="tag tag-jade">${esc(charFaction.name)}</span>` : ''}
                     ${snap?.powerRank ? `<span class="tag tag-jade">${esc(snap.powerRank)}</span>` : ''}
                     ${snap?.unitChange ? `<span class="tag tag-gild">${esc(snap.unitChange)}</span>` : ''}
                   </div>
                 </div>
-                <button type="button" class="btn" id="ws-char-edit-base">${ICO.edit}编辑外貌与基础档案</button>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn-sm" id="ws-char-export-html">${ICO.globe}导出图鉴 HTML</button>
+                  <button type="button" class="btn btn-sm" id="ws-char-export-st">${ICO.card}酒馆 V2 卡</button>
+                  <button type="button" class="btn" id="ws-char-edit-base">${ICO.edit}编辑外貌与基础档案</button>
+                </div>
               </div>
 
               <div class="ws-kv-grid">
@@ -155,7 +165,7 @@ const WORLD_STUDIO = (() => {
                 </div>
                 <div class="ws-kv">
                   <label>此时所在地点与状态</label>
-                  <span class="ws-user-text" data-i18n-skip>${esc([snap?.locationName ? `📍 ${snap.locationName}` : '未绑定地点', snap?.status || '状态待填写'].join(' · '))}</span>
+                  <span class="ws-user-text" data-i18n-skip>${snap?.locationName ? `${ICO.pin} ${esc(snap.locationName)}` : '未绑定地点'} · ${esc(snap?.status || '状态待填写')}</span>
                 </div>
                 <div class="ws-kv">
                   <label>当前掌握能力</label>
@@ -209,7 +219,7 @@ const WORLD_STUDIO = (() => {
                 <div class="ws-ledger-head">
                   <div class="row-wrap" data-i18n-skip>
                     <span class="tag tag-jade">${esc(spanTxt)}${row.timeLabel ? ` · ${esc(row.timeLabel)}` : ''}</span>
-                    ${locName ? `<span class="tag tag-line">📍 ${esc(locName)}</span>` : ''}
+                    ${locName ? `<span class="tag tag-line">${ICO.pin} ${esc(locName)}</span>` : ''}
                     ${row.powerRank ? `<span class="tag tag-gild">${esc(row.powerRank)}</span>` : ''}
                     ${row.unitChange ? `<span class="tag tag-ok">${esc(row.unitChange)}</span>` : ''}
                   </div>
@@ -279,6 +289,10 @@ const WORLD_STUDIO = (() => {
     };
 
     $('#ws-char-edit-base', box).onclick = () => openCharBaseDialog(sel, box);
+    const expHtmlBtn = $('#ws-char-export-html', box);
+    if (expHtmlBtn) expHtmlBtn.onclick = () => exportCharacterSheetFile(sel, S.novel, S.entities);
+    const expStBtn = $('#ws-char-export-st', box);
+    if (expStBtn) expStBtn.onclick = () => exportSillyTavernCardV2PNG(sel, S.novel, S.entities);
     $('#ws-char-edit-stats', box).onclick = () => openCharStatsDialog(sel, box);
     $('#ws-ledger-add', box).onclick = () => openLedgerEntryDialog(sel, null, box);
     $$('[data-lg-edit]', box).forEach(b => b.onclick = () => {
@@ -322,6 +336,7 @@ const WORLD_STUDIO = (() => {
 
   function openCharBaseDialog(sel, box) {
     const locs = _confirmed('location');
+    const factions = _confirmed('faction');
     const tiers = normalizeWorldSystem(S.novel?.worldSystem).tiers;
     openDialog({
       title: `编辑基础档案 · ${sel.name}`,
@@ -331,6 +346,7 @@ const WORLD_STUDIO = (() => {
         <div class="row" style="gap:12px">
           <div class="field" style="flex:1"><label class="label">角色姓名</label><input class="input" id="cb-name" value="${esc(sel.name || '')}"></div>
           <div class="field" style="flex:1"><label class="label">身份定位</label><input class="input" id="cb-role" value="${esc(sel.role || '')}" placeholder="主角 / 关键反派 / 师尊"></div>
+          <div class="field" style="flex:1"><label class="label">所属势力</label><select class="select" id="cb-faction"><option value="">独立 / 暂不属任何势力</option>${factions.map(f => `<option value="${f.id}" ${Number(sel.factionId) === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
         </div>
         <div class="row" style="gap:12px">
           <div class="field" style="flex:1"><label class="label">初始 / 当前状态</label><input class="input" id="cb-status" value="${esc(sel.currentStatus || '')}" placeholder="例：潜伏闭关 / 重伤逃亡"></div>
@@ -347,6 +363,7 @@ const WORLD_STUDIO = (() => {
           ...cur,
           name,
           role: dv('#cb-role'),
+          factionId: dv('#cb-faction') ? Number(dv('#cb-faction')) : null,
           currentStatus: dv('#cb-status'),
           powerRank: dv('#cb-rank'),
           locationId: dv('#cb-loc') ? Number(dv('#cb-loc')) : null,
@@ -711,15 +728,17 @@ const WORLD_STUDIO = (() => {
   }
 
   /* ============================================================
-     3. 世界舆图工作室（多风格切换 + 拖拽定位 + 章节/角色绑定）
+     3. 世界舆图工作室（多风格切换 + 拖拽定位 + 势力版图 + 角色行动轨迹）
      ============================================================ */
   function renderMapStudio(box) {
     const locs = _confirmed('location');
     const chars = _confirmed('character');
+    const factions = _confirmed('faction');
     const wmap = normalizeWorldMap(S.novel.worldMap);
     const activeStyle = _worldMapStyle || wmap.style || 'parchment';
     const selLoc = locs.find(l => l.id === _worldSelectedLocId) || locs[0] || null;
     if (selLoc) _worldSelectedLocId = selLoc.id;
+    const trajChar = _worldTrajectoryCharId ? chars.find(c => c.id === Number(_worldTrajectoryCharId)) : null;
 
     const styles = [
       { id: 'parchment', label: '素宣古图' },
@@ -733,10 +752,12 @@ const WORLD_STUDIO = (() => {
       const savedPos = loc.mapPos && Number.isFinite(loc.mapPos.x) && Number.isFinite(loc.mapPos.y) ? loc.mapPos : null;
       const ga = Math.PI * (3 - Math.sqrt(5)), a = i * ga;
       const r = Math.min(W, H) * 0.34 * Math.sqrt((i + 0.6) / Math.max(1, locs.length));
+      const faction = loc.factionId ? factions.find(f => f.id === Number(loc.factionId)) : null;
       return {
         loc,
         id: loc.id,
         name: loc.name,
+        faction,
         type: typeof terrainOf === 'function' ? terrainOf(loc.name, loc.description || '') : 'site',
         x: savedPos ? savedPos.x : Math.max(pad, Math.min(W - pad, W / 2 + Math.cos(a) * r)),
         y: savedPos ? savedPos.y : Math.max(pad, Math.min(H - pad, H / 2 + Math.sin(a) * r)),
@@ -751,6 +772,7 @@ const WORLD_STUDIO = (() => {
     const gridCol = activeStyle === 'tactical' ? 'var(--map-tactical-grid)' : isStar ? 'var(--map-star-grid)' : 'var(--map-parchment-grid)';
     const inkCol = isStar ? 'var(--map-star-ink)' : 'var(--ink)';
     const borderCol = isStar ? 'var(--jade)' : 'var(--map-parchment-border)';
+    const factionColors = ['#3f7d72', '#b5792f', '#8b4c42', '#4a6b8c', '#6e5a8c'];
 
     let svg = `<svg id="ws-map-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs><radialGradient id="wsMapBg" cx="50%" cy="45%" r="72%"><stop offset="0%" stop-color="${bgA}"/><stop offset="100%" stop-color="${bgB}"/></radialGradient></defs>
@@ -764,6 +786,21 @@ const WORLD_STUDIO = (() => {
     svg += `</g>`;
     svg += `<rect x="16" y="16" width="${W - 32}" height="${H - 32}" fill="none" stroke="${borderCol}" stroke-width="1.5" opacity="0.55" rx="6"/>`;
 
+    // 势力版图投影光晕
+    if (_worldShowTerritories && factions.length) {
+      factions.forEach((fac, idx) => {
+        const col = factionColors[idx % factionColors.length];
+        const fNodes = nodes.filter(n => n.faction?.id === fac.id);
+        if (!fNodes.length) return;
+        fNodes.forEach(fn => {
+          svg += `<circle cx="${fn.x.toFixed(1)}" cy="${fn.y.toFixed(1)}" r="62" fill="${col}" fill-opacity="0.14" stroke="${col}" stroke-opacity="0.48" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+        });
+        const cx = fNodes.reduce((s, n) => s + n.x, 0) / fNodes.length;
+        const cy = fNodes.reduce((s, n) => s + n.y, 0) / fNodes.length - 44;
+        svg += `<text x="${cx.toFixed(1)}" y="${Math.max(30, cy).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${col}" opacity="0.9">[${esc(fac.name)}]</text>`;
+      });
+    }
+
     wmap.routes.forEach(rt => {
       const a = nodes.find(n => n.id === rt.fromLocationId), b = nodes.find(n => n.id === rt.toLocationId);
       if (!a || !b) return;
@@ -772,6 +809,19 @@ const WORLD_STUDIO = (() => {
         svg += `<text x="${((a.x + b.x) / 2).toFixed(1)}" y="${((a.y + b.y) / 2 - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${inkCol}">${esc([rt.label, rt.travelTime].filter(Boolean).join(' · '))}</text>`;
       }
     });
+
+    // 角色行动轨迹叠加层
+    let trajStops = [];
+    if (trajChar && typeof resolveCharacterTrajectory === 'function') {
+      trajStops = resolveCharacterTrajectory(trajChar, S.entities)
+        .map(s => ({ ...s, node: nodes.find(n => n.id === Number(s.locationId) || n.name === s.locationName) }))
+        .filter(s => s.node);
+      for (let i = 0; i < trajStops.length - 1; i++) {
+        const a = trajStops[i].node, b = trajStops[i + 1].node;
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 22;
+        svg += `<path d="M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}" fill="none" stroke="var(--gild)" stroke-width="2.6" stroke-dasharray="7 4" opacity="0.92"/>`;
+      }
+    }
 
     nodes.forEach(n => {
       const st = (typeof TERRAIN_STYLE !== 'undefined' && TERRAIN_STYLE[n.type]) || { label: '境', fill: '#a9b7b2', ring: '#3f7d72' };
@@ -785,6 +835,16 @@ const WORLD_STUDIO = (() => {
         ${n.chCount || n.charsHere.length ? `<text y="${r + 31}" text-anchor="middle" font-size="10.5" fill="var(--jade)">${n.chCount ? `${n.chCount}章` : ''}${n.chCount && n.charsHere.length ? ' · ' : ''}${n.charsHere.length ? `${n.charsHere.length}人` : ''}</text>` : ''}
       </g>`;
     });
+
+    if (trajStops.length) {
+      trajStops.forEach((s, idx) => {
+        const bx = s.node.x + 18, by = s.node.y - 18;
+        svg += `<g transform="translate(${bx.toFixed(1)},${by.toFixed(1)})">
+          <circle r="10" fill="var(--gild)" stroke="var(--paper)" stroke-width="1.5"/>
+          <text y="3.5" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${idx + 1}</text>
+        </g>`;
+      });
+    }
     svg += `</svg>`;
 
     const boundChs = selLoc ? S.chapters.filter(c => Number(c.locationId) === selLoc.id) : [];
@@ -794,8 +854,15 @@ const WORLD_STUDIO = (() => {
     box.innerHTML = `
       <div style="display:grid;gap:16px">
         <div class="ws-ledger-head">
-          <div class="seg" role="group" aria-label="地图样式">
-            ${styles.map(s => `<button type="button" class="${activeStyle === s.id ? 'on' : ''}" data-map-style="${s.id}">${s.label}</button>`).join('')}
+          <div class="row-wrap">
+            <div class="seg" role="group" aria-label="地图样式">
+              ${styles.map(s => `<button type="button" class="${activeStyle === s.id ? 'on' : ''}" data-map-style="${s.id}">${s.label}</button>`).join('')}
+            </div>
+            <button type="button" class="chip ${_worldShowTerritories ? 'on' : ''}" id="ws-map-terr">${ICO.shield}势力版图</button>
+            <select class="select" id="ws-map-traj" style="width:auto;min-width:155px" aria-label="角色行动轨迹">
+              <option value="">角色轨迹：关闭</option>
+              ${chars.map(c => `<option value="${c.id}" ${Number(_worldTrajectoryCharId) === c.id ? 'selected' : ''} data-i18n-skip>轨迹：${esc(c.name)}</option>`).join('')}
+            </select>
           </div>
           <div class="row-wrap">
             <button type="button" class="btn btn-sm" id="ws-loc-add">${ICO.plus}新增地点</button>
@@ -817,6 +884,19 @@ const WORLD_STUDIO = (() => {
                 <h3 style="font-family:var(--font-serif);font-size:20px;margin-top:8px" data-i18n-skip>${esc(selLoc.name)}</h3>
                 <p class="small muted ws-user-text" style="margin-top:6px;line-height:1.7" data-i18n-skip>${esc(selLoc.description || '暂无地点描述。')}</p>
               </div>
+              <div class="field" style="margin:0">
+                <label class="label" for="ws-loc-faction">控制 / 所属势力</label>
+                <select class="select" id="ws-loc-faction">
+                  <option value="">中立 / 无归属势力</option>
+                  ${factions.map(f => `<option value="${f.id}" ${Number(selLoc.factionId) === f.id ? 'selected' : ''} data-i18n-skip>${esc(f.name)}</option>`).join('')}
+                </select>
+              </div>
+              ${trajStops.length ? `<div>
+                <div class="sec-title" style="margin-bottom:6px">${esc(trajChar.name)} 行动轨迹 (${trajStops.length} 站)</div>
+                <div style="display:grid;gap:4px">
+                  ${trajStops.map((s, i) => `<div class="small" data-i18n-skip><b>${i + 1}.</b> ${esc(s.locationName)} <span class="muted">(${esc(s.spanLabel)})</span></div>`).join('')}
+                </div>
+              </div>` : ''}
               <div>
                 <div class="sec-title" style="margin-bottom:6px">停留角色 (${charsAtLoc.length})</div>
                 ${charsAtLoc.length ? `<div class="row-wrap">${charsAtLoc.map(c => `<button type="button" class="tag tag-gild" data-map-char="${c.id}" data-i18n-skip>${esc(c.name)}</button>`).join('')}</div>` : '<span class="small muted">暂无绑定角色</span>'}
@@ -839,8 +919,18 @@ const WORLD_STUDIO = (() => {
       await _saveNovelWorld(S.novel.id, 'worldMap', { ...wmap, style: _worldMapStyle });
       renderMapStudio(box);
     });
-    const addLoc = () => entityDialog({ kind: 'location', name: '', description: '' });
-    $('#ws-loc-add', box).onclick = () => entityDialog();
+    const terrBtn = $('#ws-map-terr', box);
+    if (terrBtn) terrBtn.onclick = () => { _worldShowTerritories = !_worldShowTerritories; renderMapStudio(box); };
+    const trajSel = $('#ws-map-traj', box);
+    if (trajSel) trajSel.onchange = () => { _worldTrajectoryCharId = trajSel.value; renderMapStudio(box); };
+    const locFacSel = $('#ws-loc-faction', box);
+    if (locFacSel && selLoc) locFacSel.onchange = async () => {
+      const nextFacId = locFacSel.value ? Number(locFacSel.value) : null;
+      const saved = await _saveEntityPatch(selLoc.id, cur => ({ ...cur, factionId: nextFacId }));
+      if (saved) { Object.assign(selLoc, saved); await loadNovelData(); renderMapStudio(box); toast('已更新地点所属势力', 'ok'); }
+    };
+    const addLoc = () => entityDialog();
+    $('#ws-loc-add', box).onclick = addLoc;
     const a2 = $('#ws-loc-add2', box); if (a2) a2.onclick = addLoc;
     $('#ws-map-exp', box).onclick = () => exportSVG($('#ws-map-canvas', box), `${S.novel.title}-世界舆图.svg`);
 
@@ -1200,9 +1290,200 @@ const WORLD_STUDIO = (() => {
     };
   }
 
+  /* ============================================================
+     2B. 势力格局工作室（成员归属 / 领地版图 / 外交关系网）
+     ============================================================ */
+  function renderFactionsStudio(box) {
+    const factions = _confirmed('faction');
+    if (!factions.length) {
+      box.innerHTML = emptyBox(ICO.shield, '还没有确立势力或阵营', '添加皇朝、宗门、财团或地下组织后，可在这里统筹旗下角色、控制领地与外交冲突图。',
+        `<div class="row-center">
+          <button type="button" class="btn btn-primary" id="ws-fac-add">${ICO.plus}新建势力</button>
+          <button type="button" class="btn btn-ai" id="ws-fac-ai">${ICO.spark}AI 定制势力</button>
+        </div>`);
+      $('#ws-fac-add', box).onclick = () => openQuickFactionModal(box);
+      $('#ws-fac-ai', box).onclick = () => genKind('faction');
+      return;
+    }
+
+    const dist = typeof resolveFactionDistribution === 'function'
+      ? resolveFactionDistribution(S.entities, S.chapters)
+      : { groups: [], diplomacy: [] };
+    const totalWeight = Math.max(1, dist.groups.reduce((s, g) => s + g.members.length + g.locations.length + 1, 0));
+
+    // 外交网络 SVG
+    const W = 840, H = 300;
+    const fNodes = factions.map((f, i) => {
+      const a = (i / factions.length) * Math.PI * 2 - Math.PI / 2;
+      const rx = Math.min(300, W * 0.34), ry = Math.min(100, H * 0.33);
+      return { id: f.id, name: f.name, x: W / 2 + Math.cos(a) * rx, y: H / 2 + Math.sin(a) * ry };
+    });
+    let dipSvg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" aria-label="势力外交关系网"><rect width="${W}" height="${H}" fill="var(--paper-hi2)" rx="12"/>`;
+    dist.diplomacy.forEach(d => {
+      const a = fNodes.find(n => n.id === Number(d.fromId || d.from?.id));
+      const b = fNodes.find(n => n.id === Number(d.toId || d.to?.id));
+      if (!a || !b) return;
+      const col = /敌|战|仇/.test(d.stance) ? 'var(--clay)' : /盟|友|合/.test(d.stance) ? 'var(--jade)' : 'var(--gild)';
+      dipSvg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${col}" stroke-width="2.2"/>`;
+      dipSvg += `<text x="${((a.x + b.x) / 2).toFixed(1)}" y="${((a.y + b.y) / 2 - 6).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${col}">${esc(d.stance)}</text>`;
+    });
+    fNodes.forEach(n => {
+      dipSvg += `<g transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})">
+        <rect x="-66" y="-20" width="132" height="40" rx="10" fill="var(--paper-raised)" stroke="var(--line-strong)"/>
+        <text y="5" text-anchor="middle" font-size="12.5" font-weight="650" fill="var(--ink)">${esc(n.name.slice(0, 10))}</text>
+      </g>`;
+    });
+    dipSvg += `</svg>`;
+
+    box.innerHTML = `
+      <div style="display:grid;gap:18px">
+        <div class="ws-ledger-head">
+          <div>
+            <span class="sec-title">势力格局与版图分布 · ${factions.length} 支势力</span>
+            <p class="small muted" style="margin-top:3px">汇总各势力的核心成员、掌控地图领地与相互外交关系（在舆图中可开启势力版图投影）。</p>
+          </div>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-primary btn-sm" id="ws-fac-add">${ICO.plus}新建势力</button>
+            <button type="button" class="btn btn-ai btn-sm" id="ws-fac-ai">${ICO.spark}AI 定制势力</button>
+            <button type="button" class="btn btn-sm" id="ws-fac-dip">${ICO.flow}添加势力外交</button>
+          </div>
+        </div>
+
+        <div class="ws-panel-card">
+          <div class="sec-title" style="margin-bottom:8px">势力影响力配比</div>
+          <div style="display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--paper-sunk);gap:2px">
+            ${dist.groups.map((g, i) => {
+              const w = Math.round(((g.members.length + g.locations.length + 1) / totalWeight) * 100);
+              const cols = ['var(--jade)', 'var(--gild)', 'var(--clay)', 'var(--accent)', 'var(--ink-soft)'];
+              return `<div title="${esc(g.faction.name)}：${g.members.length}人 · ${g.locations.length}地" style="width:${Math.max(8, w)}%;background:${cols[i % cols.length]}"></div>`;
+            }).join('')}
+          </div>
+          <div class="row-wrap" style="margin-top:10px" data-i18n-skip>
+            ${dist.groups.map(g => `<span class="tag tag-line">${esc(g.faction.name)} · ${g.members.length}人 / ${g.locations.length}据点</span>`).join('')}
+          </div>
+        </div>
+
+        ${factions.length >= 2 ? `<div class="ws-panel-card">
+          <div class="sec-title" style="margin-bottom:8px">势力外交图谱</div>
+          ${dipSvg}
+        </div>` : ''}
+
+        <div class="ent-grid">
+          ${dist.groups.map(g => {
+            const f = g.faction;
+            return `<article class="ent" style="display:grid;gap:10px">
+              <div class="ent-top">
+                ${f.portrait ? `<div class="ent-avatar" data-i18n-skip><img src="${esc(f.portrait)}" alt="${esc(f.name)}"></div>` : `<div class="ent-ico">${ICO.shield}</div>`}
+                <h4 data-i18n-skip>${esc(f.name)}</h4>
+                ${f.role ? `<span class="tag tag-jade" data-i18n-skip>${esc(f.role)}</span>` : ''}
+              </div>
+              <p class="ws-user-text" data-i18n-skip>${esc(f.description || '暂无势力描述。')}</p>
+              <div data-i18n-skip>
+                <div class="small muted" style="margin-bottom:4px">旗下成员 (${g.members.length})</div>
+                <div class="row-wrap">${g.members.length ? g.members.map(m => `<button type="button" class="tag tag-gild" data-fac-char="${m.id}">${esc(m.name)}</button>`).join('') : '<span class="small muted">暂未绑定角色</span>'}</div>
+              </div>
+              <div data-i18n-skip>
+                <div class="small muted" style="margin-bottom:4px">掌控据点 (${g.locations.length})</div>
+                <div class="row-wrap">${g.locations.length ? g.locations.map(l => `<button type="button" class="tag tag-line" data-fac-loc="${l.id}">${esc(l.name)}</button>`).join('') : '<span class="small muted">暂未绑定地点</span>'}</div>
+              </div>
+              <div class="ent-foot">
+                <button type="button" class="btn btn-sm btn-ai" data-fac-img="${f.id}">${ICO.spark}纹章/主城图</button>
+                <button type="button" class="btn btn-sm" data-fac-edit="${f.id}">编辑</button>
+              </div>
+            </article>`;
+          }).join('')}
+        </div>
+      </div>`;
+
+    $('#ws-fac-add', box).onclick = () => openQuickFactionModal(box);
+    $('#ws-fac-ai', box).onclick = () => genKind('faction');
+    $$('[data-fac-char]', box).forEach(b => b.onclick = () => {
+      _worldSelectedCharId = +b.dataset.facChar;
+      _worldTab = 'characters';
+      renderView('world');
+    });
+    $$('[data-fac-loc]', box).forEach(b => b.onclick = () => {
+      _worldSelectedLocId = +b.dataset.facLoc;
+      _worldTab = 'map';
+      renderView('world');
+    });
+    $$('[data-fac-edit]', box).forEach(b => b.onclick = () => {
+      const ent = S.entities.find(x => x.id === +b.dataset.facEdit);
+      if (ent) entityDialog(ent);
+    });
+    $$('[data-fac-img]', box).forEach(b => b.onclick = () => {
+      const f = S.entities.find(x => x.id === +b.dataset.facImg);
+      if (!f) return;
+      const prefix = typeof visualStylePromptPrefix === 'function' ? visualStylePromptPrefix(S.novel) : '';
+      openImageGenDialog({
+        title: `势力纹章与主坛意象 · ${f.name}`,
+        defaultSize: '1024x1024',
+        defaultPrompt: [prefix, `Fictional faction emblem and stronghold banner for "${f.name}"`, f.description].filter(Boolean).join('. '),
+        currentImage: f.portrait || '',
+        onSave: async img => {
+          const saved = await _saveEntityPatch(f.id, cur => ({ ...cur, portrait: img.dataUrl }));
+          if (saved) { Object.assign(f, saved); renderFactionsStudio(box); toast('势力视觉形象已保存', 'ok'); }
+        }
+      });
+    });
+
+    const dipBtn = $('#ws-fac-dip', box);
+    if (dipBtn) dipBtn.onclick = () => {
+      if (factions.length < 2) { toast('至少需要 2 支势力才能建立外交关系', 'warn'); return; }
+      openDialog({
+        title: '添加势力外交关系',
+        okText: '保存外交关系',
+        body: `
+          <div class="row" style="gap:10px">
+            <div class="field" style="flex:1"><label class="label">势力 A</label><select class="select" id="fd-a">${factions.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+            <div class="field" style="flex:1"><label class="label">关系立场</label><input class="input" id="fd-rel" list="fd-dl" placeholder="同盟 / 敌对 / 贸易 / 附庸"><datalist id="fd-dl"><option value="同盟"><option value="敌对"><option value="贸易协定"><option value="秘密附庸"><option value="冷战对峙"></datalist></div>
+            <div class="field" style="flex:1"><label class="label">势力 B</label><select class="select" id="fd-b">${factions.map((f, i) => `<option value="${f.id}" ${i === 1 ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
+          </div>`,
+        onOk: async () => {
+          const aid = Number(dv('#fd-a')), bid = Number(dv('#fd-b')), rel = dv('#fd-rel');
+          if (!aid || !bid || aid === bid || !rel) { toast('请选择两支不同势力并填写关系', 'err'); return false; }
+          await _saveEntityPatch(aid, cur => {
+            const list = Array.isArray(cur.relationships) ? [...cur.relationships] : [];
+            const idx = list.findIndex(r => Number(r.entityId ?? r.targetEntityId) === bid);
+            const rec = { entityId: bid, relation: rel, status: 'active' };
+            if (idx >= 0) list[idx] = rec; else list.push(rec);
+            return { ...cur, relationships: list };
+          });
+          await loadNovelData();
+          renderFactionsStudio(box);
+          toast('势力外交关系已更新', 'ok');
+        }
+      });
+    };
+  }
+
+  function openQuickFactionModal(box) {
+    openDialog({
+      title: '新建势力档案',
+      okText: '创建势力',
+      body: `
+        <div class="field"><label class="label">势力名称 <span class="req">*</span></label><input class="input" id="qf-name" placeholder="例：缄默钟楼议会 / 苍穹重工"></div>
+        <div class="field"><label class="label">定位标签</label><input class="input" id="qf-role" placeholder="例：地下情报网 / 顶级财阀"></div>
+        <div class="field"><label class="label">宗旨、架构与利益诉求</label><textarea class="textarea" id="qf-desc" rows="3" placeholder="势力背景、核心理念与掌握的资源"></textarea></div>`,
+      onOk: async () => {
+        const name = dv('#qf-name');
+        if (!name) { toast('请填写势力名称', 'err'); return false; }
+        await dbAdd('entities', {
+          novelId: S.novel.id, kind: 'faction', name, role: dv('#qf-role'), description: dv('#qf-desc'),
+          origin: 'user_edit', authority: 'user_confirmed', status: 'confirmed', createdAt: now(), updatedAt: now()
+        });
+        await touchNovel();
+        await loadNovelData();
+        renderFactionsStudio(box);
+        toast('已创建势力档案', 'ok');
+      }
+    });
+  }
+
   return {
     renderTab(box, tab) {
       if (tab === 'characters') return renderCharacters(box);
+      if (tab === 'factions')   return renderFactionsStudio(box);
       if (tab === 'abilities')  return renderAbilities(box);
       if (tab === 'map')        return renderMapStudio(box);
       if (tab === 'items')      return renderItemsStudio(box);

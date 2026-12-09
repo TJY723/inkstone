@@ -24,55 +24,92 @@ VIEWS.dash = {
     const starting = !hasProse && !hasOutline;
     const outline = outlineAll.slice(0,4);
     const characters = confirmedEnts.filter(e=>e.kind==='character').slice(0,4);
+    const vs = typeof normalizeVisualStyle === 'function' ? normalizeVisualStyle(novel.visualStyle) : {};
+    const sparkModes = [
+      { id: 'sentence',     title: '从一句话开始',     desc: '写一句脑海里的画面或冲突，渐进推出世界', ico: ICO.spark },
+      { id: 'character',    title: '从一个角色开始',   desc: '先捏一位主角，由ta生长出宿敌与舞台',   ico: ICO.user },
+      { id: 'relationship', title: '从一段关系开始',   desc: '宿敌、师徒或暗恋，用张力撑起故事线',   ico: ICO.flow },
+      { id: 'worldrule',    title: '从一个法则开始',   desc: '定一条奇特规则或能力代价，推演世界格局', ico: ICO.scale }
+    ];
     const nextStep = !hasWorld ? 'world' : !hasOutline ? 'outline' : !hasProse ? 'write' : 'review';
+    const coverSrc = typeof novel.coverImage === 'string' ? novel.coverImage : (novel.coverImage?.dataUrl || '');
     const roadmap = [
-      { key: 'world',   num: '01', title: '设定与世界观', done: hasWorld,   meta: confirmedEnts.length ? `已确认 ${confirmedEnts.length} 条设定` : (hasWorld ? '已有构思设定' : '先定人物、地点与规则') },
-      { key: 'outline', num: '02', title: '故事大纲',     done: hasOutline, meta: outlineAll.length ? `已规划 ${outlineAll.length} 节大纲` : (hasOutline ? '已有全书大纲' : '先写大纲，再建章节') },
-      { key: 'write',   num: '03', title: '章节写作',     done: hasProse,   meta: hasProse ? `${S.chapters.length} 章 · ${fmtNum(stats.wc)} 字` : (S.chapters.length ? `${S.chapters.length} 章待写正文` : '大纲定稿后最后生成') },
-      { key: 'review',  num: '04', title: 'AI 审校',      done: S.chapters.length > 0 && done === S.chapters.length, meta: done ? `${done} / ${S.chapters.length} 章已定稿` : '成稿后核查一致性' }
+      { key: 'world',   num: '01', title: '世界观图鉴',     done: hasWorld,   meta: confirmedEnts.length ? `已收录 ${confirmedEnts.length} 个对象` : '角色、势力、舆图与法则' },
+      { key: 'outline', num: '02', title: '大纲与剧情树',   done: hasOutline, meta: outlineAll.length ? `${outlineAll.length} 节主线 · 支持平行分支` : '规划节拍或探索分支' },
+      { key: 'write',   num: '03', title: '图文共创写作',   done: hasProse,   meta: hasProse ? `${S.chapters.length} 章 · ${fmtNum(stats.wc)} 字` : '随时切入任意章节创作' },
+      { key: 'review',  num: '04', title: '审校与发布展示', done: S.chapters.length > 0 && done === S.chapters.length, meta: '一致性校验 · 导出展示站/卡' }
     ];
     box.innerHTML = `<div class="wrap dash-workspace">
-      <section class="dash-hero">
-        <div><div class="dash-hero-meta"><span class="tag tag-jade" data-i18n-skip>${esc(novel.genre||'未分类')}</span>
-          <span class="tag tag-line">${fmtNum(stats.wc)} 字 · ${done} / ${S.chapters.length} 章定稿</span></div>
-          <h1 data-i18n-skip>${esc(novel.title)}</h1>
-          <p data-i18n-skip>${esc(novel.description||novel.premise||novel.generation?.seed||'')}</p>
+      <section class="dash-mag-hero">
+        <div class="dash-cover-col">
+          <button type="button" class="dash-cover-frame" id="d-cover-btn" title="生成或上传作品封面">
+            ${coverSrc
+              ? `<img src="${esc(coverSrc)}" alt="${esc(novel.title)}">`
+              : `<div class="dash-cover-placeholder" data-i18n-skip>
+                  <span>${esc(novel.genre || 'INKSTONE')}</span>
+                  <b>${esc(shortTitle(novel.title, 10))}</b>
+                  <small>点击生成封面</small>
+                </div>`}
+          </button>
         </div>
-        <div class="dash-hero-acts">
-          ${starting
-            ? `<button class="btn btn-primary" id="d-start-idea">${ICO.spark}一键开书</button>
-               <button class="btn" data-dash-view="outline">写故事大纲</button>`
-            : `<button class="btn btn-primary" id="d-continue">${ICO.edit}${hasProse ? '继续写作' : (current ? '去写正文' : '按大纲建章节')}</button>
-               <button class="btn" data-dash-view="quick">${ICO.spark}一键开书</button>`}
-          <button class="btn" id="d-export">${ICO.dl}导出</button>
+        <div class="dash-hero-main">
+          <div class="dash-hero-meta">
+            <span class="tag tag-jade" data-i18n-skip>${esc(novel.genre||'未分类')}</span>
+            <span class="tag tag-line">${fmtNum(stats.wc)} 字 · ${done} / ${S.chapters.length} 章定稿</span>
+            ${vs.artStyle ? `<span class="tag tag-gild" data-i18n-skip>${esc(vs.artStyle)}</span>` : ''}
+          </div>
+          <h1 data-i18n-skip>${esc(novel.title)}</h1>
+          <p data-i18n-skip>${esc(novel.description||novel.premise||novel.generation?.seed||'把脑海里的世界，变成看得见的作品。从下面任一个灵感火花开始渐进搭建。')}</p>
+          <div class="dash-hero-acts" style="justify-content:flex-start;margin-top:8px">
+            ${starting
+              ? `<button class="btn btn-primary" id="d-start-idea">${ICO.spark}一键灵感工坊</button>
+                 <button class="btn" data-dash-view="world">${ICO.world}打开世界图鉴</button>`
+              : `<button class="btn btn-primary" id="d-continue">${ICO.edit}${hasProse ? '继续创作' : (current ? '去写正文' : '按大纲建章节')}</button>
+                 <button class="btn" data-dash-view="quick">${ICO.spark}词条灵感工坊</button>`}
+            <button class="btn" id="d-visual-style">${ICO.palette}视觉风格圣经</button>
+            <button class="btn" id="d-export">${ICO.globe}导出与展示站</button>
+          </div>
         </div>
       </section>
 
-      <section class="dash-roadmap" aria-label="创作顺序">
+      <section aria-label="灵感启程">
+        <div class="sec-head" style="margin-bottom:10px">
+          <h2 class="sec-title">从任意一个灵感开始，渐进搭建世界（不用先填满表格）</h2>
+          <button class="btn btn-sm btn-ghost" data-dash-view="quick">前往自由词条拼装工坊 ${ICO.arrow}</button>
+        </div>
+        <div class="dash-spark-grid">
+          ${sparkModes.map(m => `<button type="button" class="dash-spark-card" data-spark-mode="${m.id}">
+            <div class="dash-spark-ico">${m.ico}</div>
+            <div class="dash-spark-txt"><b>${m.title}</b><span>${m.desc}</span></div>
+          </button>`).join('')}
+        </div>
+      </section>
+
+      <section class="dash-roadmap" aria-label="创作空间">
         ${roadmap.map(step => `<button type="button" class="dash-step ${step.done ? 'done' : ''} ${nextStep === step.key ? 'next' : ''}" data-dash-view="${step.key}">
           <span class="dash-step-num">${step.done ? '✓' : step.num}</span>
           <span class="dash-step-body"><b>${step.title}</b><span>${step.meta}</span></span>
-          ${nextStep === step.key ? '<span class="dash-step-tag">下一步</span>' : ''}
+          ${nextStep === step.key ? '<span class="dash-step-tag">推荐</span>' : ''}
         </button>`).join('')}
       </section>
 
       <section aria-label="可视化世界档案">
         <div class="sec-head" style="margin-bottom:10px">
-          <h2 class="sec-title">可视化世界档案 · 角色 / 舆图 / 能力 / 物品</h2>
-          <button class="btn btn-sm btn-ghost" data-dash-view="world">进入工作室 ${ICO.arrow}</button>
+          <h2 class="sec-title">可视化世界档案 · 角色 / 舆图 / 势力 / 能力 / 物品</h2>
+          <button class="btn btn-sm btn-ghost" data-dash-view="world">进入世界观工作室 ${ICO.arrow}</button>
         </div>
         <div class="dash-studio-grid">
           <button type="button" class="dash-studio-card" data-dash-world="characters">
             <div class="dash-studio-head"><span>角色专属档案</span>${ICO.user}</div>
             <b>${confirmedEnts.filter(e => e.kind === 'character').length} 位角色</b>
             <div class="dash-studio-avatars" data-i18n-skip>
-              ${characters.length ? characters.map(c => `<div class="ent-avatar">${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : esc((c.name || '?')[0])}</div>`).join('') : '<span class="small muted">立绘 / 数值 / 时间段持有</span>'}
+              ${characters.length ? characters.map(c => `<div class="ent-avatar">${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : esc((c.name || '?')[0])}</div>`).join('') : '<span class="small muted">立绘 / 数值 / 轨迹 / 酒馆卡</span>'}
             </div>
           </button>
           <button type="button" class="dash-studio-card" data-dash-world="map">
-            <div class="dash-studio-head"><span>世界舆图</span>${ICO.pin}</div>
+            <div class="dash-studio-head"><span>世界舆图与轨迹</span>${ICO.pin}</div>
             <b>${confirmedEnts.filter(e => e.kind === 'location').length} 处地点</b>
-            <span class="small muted">已绑定 ${S.chapters.filter(c => c.locationId).length} 章发生地</span>
+            <span class="small muted">已绑定 ${S.chapters.filter(c => c.locationId).length} 章 · ${confirmedEnts.filter(e => e.kind === 'faction').length} 支势力</span>
           </button>
           <button type="button" class="dash-studio-card" data-dash-world="abilities">
             <div class="dash-studio-head"><span>能力与特殊设定图</span>${ICO.scale}</div>
@@ -120,6 +157,27 @@ VIEWS.dash = {
     const cont=$('#d-continue');
     if(cont)cont.onclick = () => current ? go('write') : go('outline');
     $('#d-export').onclick = () => openExportDialog();
+    const vsBtn = $('#d-visual-style');
+    if (vsBtn) vsBtn.onclick = () => openVisualStyleBibleDialog(novel, () => VIEWS.dash.render());
+    const covBtn = $('#d-cover-btn');
+    if (covBtn) {
+      covBtn.onclick = () => openImageGenDialog({
+        title: `生成作品封面 · ${novel.title || '未命名'}`,
+        defaultSize: '800x1200',
+        defaultPrompt: composeBookCoverPrompt(novel, S.entities),
+        currentImage: coverSrc,
+        onSave: async (res) => {
+          const saved = await dbUpdateExisting('novels', novel.id, n => ({ ...n, coverImage: res.dataUrl, updatedAt: now() }));
+          if (saved) Object.assign(novel, saved);
+          else novel.coverImage = res.dataUrl;
+          toast('作品封面已更新', 'ok');
+          VIEWS.dash.render();
+        }
+      });
+    }
+    $$('[data-spark-mode]', box).forEach(btn => {
+      btn.onclick = () => openSparkWeaverDialog(btn.dataset.sparkMode);
+    });
     $('#d-first-ch').onclick = () => (hasOutline && !S.chapters.length) ? go('outline') : chapterDialog();
     $('#d-delete').onclick = () => confirmTrashNovel(novel);
     $$('[data-dash-view]',box).forEach(button=>button.onclick=()=>go(button.dataset.dashView));
@@ -130,6 +188,214 @@ VIEWS.dash = {
     });
   }
 };
+
+/* ---------- 渐进式火花世界编织器（Spark-to-World） ---------- */
+function openSparkWeaverDialog(initialMode = 'idea') {
+  const novel = S.novel;
+  if (!novel) { toast('请先选择或创建作品', 'warn'); return; }
+  const modes = [
+    { k: 'idea', title: '从一句话开始', placeholder: '例：在一个每到午夜记忆都会被拍卖的城市里，失忆的拍卖师发现自己才是最后一件拍品。', hint: '自动延展核心矛盾、核心舞台、关键势力与 2-3 个对立角色' },
+    { k: 'character', title: '从一个角色开始', placeholder: '例：林烬，左眼失明的旧时代修复师，能看见器物最后一位主人的遗憾。', hint: '以该角色为中心，反推他所处的势力纠葛、宿敌与核心秘密' },
+    { k: 'relation', title: '从一段关系开始', placeholder: '例：彼此隐瞒身份的同居侦探与窃贼，必须在天亮前联手盗回同一件证物。', hint: '构建双主角张力、共同困境、第三方势力与情感/利益冲突网' },
+    { k: 'world', title: '从一个世界规则开始', placeholder: '例：寿命可以像货币一样转账抵押，穷人把睡眠时间典当给不眠之城的上层。', hint: '推导规则代价、统治势力、反抗者群体、典型地标与关键道具' }
+  ];
+  const modeKey = ({ sentence: 'idea', relationship: 'relation', worldrule: 'world' })[initialMode] || initialMode;
+  let activeMode = modes.find(m => m.k === modeKey) || modes[0];
+  let draftResult = null;
+
+  openDialog({
+    title: '火花工坊 · 从零散灵感长出世界',
+    wide: true,
+    okText: '采纳选中的世界档案',
+    body: `
+      <div class="field">
+        <label class="label">选择你的起点</label>
+        <div class="chips" id="sw-modes">
+          ${modes.map(m => `<button type="button" class="chip ${m.k === activeMode.k ? 'on' : ''}" data-sw-mode="${m.k}">${esc(m.title)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="sw-seed">你的灵感火花 <span id="sw-hint" class="muted" style="font-weight:400">${esc(activeMode.hint)}</span></label>
+        <textarea class="textarea" id="sw-seed" rows="3" data-i18n-skip placeholder="${esc(activeMode.placeholder)}"></textarea>
+      </div>
+      <div class="row-wrap" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="row-wrap">
+          <button type="button" class="btn btn-primary" id="sw-expand">${ICO.spark} AI 推演世界设定包</button>
+          <button type="button" class="btn btn-ghost" id="sw-save-desc">仅写入作品简介</button>
+        </div>
+        <span class="small muted" id="sw-status">不强制填表，先写出 1 句话即可推演并勾选采纳</span>
+      </div>
+      <div id="sw-preview" class="ws-preview-box">
+        <div class="small muted">推演结果将在此处按「角色 / 势力 / 地点 / 规则 / 核心冲突」分组展示，支持逐项编辑与勾选是否加入档案。</div>
+      </div>`,
+    onOk: async () => {
+      if (!draftResult) { toast('请先点击「AI 推演世界设定包」，或点击「仅写入作品简介」', 'warn'); return false; }
+      const dlg = $('#dialog');
+      const checked = $$('[data-sw-check]:checked', dlg);
+      if (!checked.length && !$('#sw-apply-meta', dlg)?.checked) {
+        toast('请至少勾选一项要采纳的内容', 'warn');
+        return false;
+      }
+      if ($('#sw-apply-meta', dlg)?.checked) {
+        const nextDesc = dv('#sw-meta-desc');
+        const nextTitle = dv('#sw-meta-title');
+        const patch = {};
+        if (nextDesc) patch.description = nextDesc;
+        if (nextTitle && (!novel.title || novel.title === '未命名作品')) patch.title = nextTitle;
+        if (draftResult.visualStyle) {
+          patch.visualStyle = normalizeVisualStyle({ ...novel.visualStyle, ...draftResult.visualStyle });
+        }
+        const saved = await dbUpdateExisting('novels', novel.id, n => ({ ...n, ...patch, updatedAt: now() }));
+        if (saved) Object.assign(novel, saved);
+      }
+      let added = 0;
+      const existingNames = new Set((S.entities || []).filter(e => !isUnconfirmedEntity(e)).map(e => String(e.name || '').trim().toLowerCase()));
+      for (const chk of checked) {
+        const idx = Number(chk.dataset.swCheck);
+        const row = draftResult.items[idx];
+        if (!row) continue;
+        const nameInput = $(`[data-sw-name="${idx}"]`, dlg)?.value.trim() || row.name;
+        const descInput = $(`[data-sw-desc="${idx}"]`, dlg)?.value.trim() || row.description;
+        if (!nameInput || existingNames.has(nameInput.toLowerCase())) continue;
+        existingNames.add(nameInput.toLowerCase());
+        await dbAdd('entities', {
+          novelId: novel.id,
+          kind: row.kind,
+          name: nameInput,
+          role: row.role || '',
+          description: descInput,
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          attributes: row.attributes || {},
+          aiMade: true,
+          origin: 'user_confirmed',
+          authority: 'user_confirmed',
+          status: 'confirmed',
+          confirmedAt: now(),
+          createdAt: now(),
+          updatedAt: now()
+        });
+        added++;
+      }
+      await touchNovel(novel.id);
+      await loadNovelData();
+      toast(`已采纳并写入 ${added} 项世界档案`, 'ok');
+      if (S.view === 'world') VIEWS.world.render();
+      else if (S.view === 'dash') VIEWS.dash.render();
+      else if (S.view === 'quick' && VIEWS.quick?.render) VIEWS.quick.render();
+    }
+  });
+
+  const dlg = $('#dialog');
+  $$('[data-sw-mode]', dlg).forEach(btn => {
+    btn.onclick = () => {
+      activeMode = modes.find(m => m.k === btn.dataset.swMode) || modes[0];
+      $$('[data-sw-mode]', dlg).forEach(x => x.classList.toggle('on', x === btn));
+      const seedEl = $('#sw-seed', dlg);
+      const hintEl = $('#sw-hint', dlg);
+      if (seedEl) seedEl.placeholder = activeMode.placeholder;
+      if (hintEl) hintEl.textContent = activeMode.hint;
+    };
+  });
+
+  const saveDescBtn = $('#sw-save-desc', dlg);
+  if (saveDescBtn) {
+    saveDescBtn.onclick = async () => {
+      const seed = dv('#sw-seed');
+      if (!seed) { toast('请先输入你的灵感火花', 'warn'); return; }
+      const nextDesc = novel.description ? `${novel.description}\n${seed}` : seed;
+      const saved = await dbUpdateExisting('novels', novel.id, n => ({ ...n, description: nextDesc, updatedAt: now() }));
+      if (saved) Object.assign(novel, saved);
+      else novel.description = nextDesc;
+      toast('已追加到作品简介', 'ok');
+      if (S.view === 'dash') VIEWS.dash.render();
+    };
+  }
+
+  const expandBtn = $('#sw-expand', dlg);
+  if (expandBtn) {
+    expandBtn.onclick = async () => {
+      const seed = dv('#sw-seed');
+      if (!seed) { toast('请先输入一段灵感、角色、关系或规则', 'warn'); return; }
+      const connected = AI.cfg.provider === 'openai-compatible' && !!String(AI.cfg.endpoint || '').trim() && !!String(AI.cfg.model || '').trim();
+      if (!connected) { toast('请先在设置中配置 AI 模型接口后再推演，或直接写入作品简介', 'warn'); return; }
+      const st = $('#sw-status', dlg);
+      expandBtn.disabled = true;
+      if (st) st.textContent = 'AI 正在从你的火花推演世界设定包…';
+      try {
+        const prompt = [
+          `作品题材：${novel.genre || '未限定'}；现有书名：${novel.title || '未命名'}`,
+          `起点模式：${activeMode.title}`,
+          `用户输入的灵感火花：\n${seed}`,
+          '',
+          '请基于上述灵感推演一个可落地的小说世界初始化包，严格返回合法 JSON（不要 Markdown 代码块之外的多余解释）：',
+          '{',
+          '  "title": "建议书名（若已有书名可沿用或优化）",',
+          '  "description": "凝练的作品核心梗概（80-150字）",',
+          '  "visualStyle": { "artStyle": "画风关键词", "colorMood": "色彩情绪", "lighting": "光影基调" },',
+          '  "items": [',
+          '    { "kind": "character|faction|location|item|rule", "name": "名称", "role": "定位/职阶", "description": "80字内具体设定与冲突点", "tags": ["标签1"] }',
+          '  ]',
+          '}',
+          '要求 items 包含 5-7 条互相关联的档案：至少 2 个 character、1 个 faction、1-2 个 location、1 个 rule 或 item。'
+        ].join('\n');
+        const raw = await aiGenerate({
+          novelId: novel.id,
+          intent: 'spark-world',
+          purpose: 'setting',
+          system: '你是擅长世界观结构化设计的创意总监。必须输出纯 JSON。',
+          user: prompt,
+          maxTokens: 1800,
+          temperature: 0.75
+        });
+        const clean = String(raw || '').replace(/```json\s*/gi, '').replace(/```/g, '').trim();
+        const parsed = JSON.parse(clean.slice(clean.indexOf('{'), clean.lastIndexOf('}') + 1));
+        const allowedKinds = new Set(['character', 'faction', 'location', 'item', 'rule']);
+        const items = Array.isArray(parsed.items) ? parsed.items.filter(x => x && x.name && allowedKinds.has(x.kind)) : [];
+        if (!items.length) throw new Error('模型未返回有效设定条目');
+        draftResult = {
+          title: String(parsed.title || '').trim(),
+          description: String(parsed.description || '').trim(),
+          visualStyle: parsed.visualStyle || null,
+          items
+        };
+        if (st) st.textContent = `已推演 ${items.length} 条互相咬合的世界档案，请审阅后勾选采纳`;
+        const prev = $('#sw-preview', dlg);
+        if (prev) {
+          prev.innerHTML = `
+            <div class="card" style="padding:12px 14px;margin-bottom:10px">
+              <label class="row" style="gap:8px;align-items:center;margin-bottom:8px">
+                <input type="checkbox" id="sw-apply-meta" checked>
+                <b>更新作品核心梗概与视觉基调</b>
+              </label>
+              <div class="grid-2">
+                <input class="input" id="sw-meta-title" data-i18n-skip value="${esc(draftResult.title || novel.title || '')}" placeholder="作品名称">
+                <input class="input" id="sw-meta-desc" data-i18n-skip value="${esc(draftResult.description || '')}" placeholder="核心梗概">
+              </div>
+            </div>
+            <div class="ws-checklist">
+              ${items.map((it, i) => `
+                <div class="ws-check-row">
+                  <input type="checkbox" data-sw-check="${i}" checked>
+                  <div style="flex:1;min-width:0">
+                    <div class="row" style="gap:6px;margin-bottom:4px">
+                      <span class="tag">${esc(kindLabel(it.kind))}</span>
+                      <input class="input" data-sw-name="${i}" data-i18n-skip value="${esc(it.name)}" style="max-width:200px">
+                      <span class="small muted" data-i18n-skip>${esc(it.role || '')}</span>
+                    </div>
+                    <textarea class="textarea" rows="2" data-sw-desc="${i}" data-i18n-skip>${esc(it.description || '')}</textarea>
+                  </div>
+                </div>`).join('')}
+            </div>`;
+        }
+      } catch (e) {
+        if (st) st.textContent = '推演失败：' + (e.message || e);
+        toast('火花推演失败：' + (e.message || e), 'err');
+      } finally {
+        expandBtn.disabled = false;
+      }
+    };
+  }
+}
 function statusTag(s) {
   if (s === 'done')   return '<span class="tag tag-jade">已定稿</span>';
   if (s === 'writing')return '<span class="tag tag-gild">进行中</span>';

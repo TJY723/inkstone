@@ -354,6 +354,7 @@ function buildChapterStateSnapshotText(novel, chapterNum, chapter, allEntities =
 
   if (chapter?.locationId && entityById.has(Number(chapter.locationId))) {
     const loc = entityById.get(Number(chapter.locationId));
+    const faction = loc.factionId && entityById.has(Number(loc.factionId)) ? entityById.get(Number(loc.factionId)) : null;
     const routes = wmap.routes
       .filter(r => r.fromLocationId === loc.id || r.toLocationId === loc.id)
       .map(r => {
@@ -362,7 +363,7 @@ function buildChapterStateSnapshotText(novel, chapterNum, chapter, allEntities =
         return peer ? `${peer.name}${r.travelTime ? `(${r.travelTime})` : ''}` : '';
       })
       .filter(Boolean);
-    lines.push(`- 本章发生地点：${loc.name}${loc.description ? ` — ${loc.description.slice(0, 120)}` : ''}${routes.length ? `（连通：${routes.join('、')}）` : ''}`);
+    lines.push(`- 本章发生地点：${loc.name}${faction ? `（所属势力：${faction.name}）` : ''}${loc.description ? ` — ${loc.description.slice(0, 120)}` : ''}${routes.length ? `（连通：${routes.join('、')}）` : ''}`);
   }
 
   if (sys.tiers.length) {
@@ -451,3 +452,150 @@ function auditWorldLedgerConsistency(novel, allEntities = [], allChapters = []) 
 
   return issues;
 }
+
+/* ============================================================
+   7. 视觉风格圣经、平行剧情分支、人物轨迹、势力分布与双向关联解析
+   ============================================================ */
+
+function normalizeVisualStyle(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    artStyle: String(s.artStyle || '').trim(),
+    colorMood: String(s.colorMood || '').trim(),
+    lighting: String(s.lighting || '').trim(),
+    eraMotif: String(s.eraMotif || '').trim(),
+    negativeRules: String(s.negativeRules || '').trim()
+  };
+}
+
+function visualStylePromptPrefix(novel) {
+  const vs = normalizeVisualStyle(novel?.visualStyle);
+  const parts = [vs.artStyle, vs.colorMood, vs.lighting, vs.eraMotif].filter(Boolean);
+  const neg = vs.negativeRules ? `（避开：${vs.negativeRules}）` : '';
+  return parts.length ? `全书统一视觉风格：${parts.join('，')}${neg}` : '';
+}
+
+function normalizePlotBranches(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(b => b && typeof b === 'object' && String(b.name || '').trim())
+    .map((b, idx) => ({
+      id: String(b.id || ('br_' + (idx + 1))),
+      name: String(b.name || '').trim(),
+      parentNodeId: b.parentNodeId != null ? Number(b.parentNodeId) : null,
+      forkChapterOrder: Math.max(1, parseInt(b.forkChapterOrder, 10) || 1),
+      premise: String(b.premise || '').trim(),
+      status: ['exploring', 'merged', 'archived'].includes(b.status) ? b.status : 'exploring',
+      nodes: (Array.isArray(b.nodes) ? b.nodes : [])
+        .filter(n => n && typeof n === 'object' && String(n.title || '').trim())
+        .map((n, ni) => ({
+          id: String(n.id || ('bn_' + (ni + 1))),
+          title: String(n.title || '').trim(),
+          summary: String(n.summary || '').trim(),
+          locationId: n.locationId != null && Number.isFinite(Number(n.locationId)) ? Number(n.locationId) : null
+        })),
+      createdAt: Number(b.createdAt) || Date.now()
+    }));
+}
+
+/**
+ * 从角色默认地点 + timelineLedger 计算地图上的有序行动轨迹点
+ */
+function resolveCharacterTrajectory(characterEntity, allEntities = []) {
+  if (!characterEntity || typeof characterEntity !== 'object') return [];
+  const confirmed = Array.isArray(allEntities) ? allEntities : [];
+  const locById = new Map(confirmed.filter(e => e.kind === 'location').map(l => [l.id, l]));
+  const points = [];
+  const pushPoint = (locId, spanLabel, fromChapter, toChapter, status) => {
+    const loc = locId ? locById.get(Number(locId)) : null;
+    if (!loc) return;
+    const prev = points[points.length - 1];
+    if (prev && prev.locationId === loc.id && prev.fromChapter === fromChapter) return;
+    points.push({
+      step: points.length + 1,
+      locationId: loc.id,
+      locationName: loc.name,
+      spanLabel,
+      fromChapter: fromChapter || 1,
+      toChapter: toChapter ?? null,
+      status: String(status || '').trim(),
+      mapPos: loc.mapPos && Number.isFinite(loc.mapPos.x) ? { ...loc.mapPos } : null
+    });
+  };
+  if (characterEntity.locationId) {
+    pushPoint(characterEntity.locationId, '初始所在', 1, null, characterEntity.currentStatus || '');
+  }
+  for (const row of normalizeTimelineLedger(characterEntity.timelineLedger)) {
+    if (row.locationId) {
+      const lbl = row.toChapter == null ? `第 ${row.fromChapter} 章起` : `第 ${row.fromChapter}–${row.toChapter} 章`;
+      pushPoint(row.locationId, lbl, row.fromChapter, row.toChapter, row.status);
+    }
+  }
+  return points;
+}
+
+/**
+ * 解析作品势力分布：每支势力下辖角色、控制地点、关联章节与外交连线
+ */
+function resolveFactionDistribution(allEntities = [], allChapters = []) {
+  const list = Array.isArray(allEntities) ? allEntities : [];
+  const confirmed = list.filter(e => typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e));
+  const factions = confirmed.filter(e => e.kind === 'faction');
+  const byId = new Map(confirmed.map(e => [e.id, e]));
+  const chs = Array.isArray(allChapters) ? allChapters : [];
+
+  const groups = factions.map(f => {
+    const members = confirmed.filter(e => e.kind === 'character' && Number(e.factionId) === f.id);
+    const locations = confirmed.filter(e => e.kind === 'location' && Number(e.factionId) === f.id);
+    const items = confirmed.filter(e => e.kind === 'item' && Number(e.factionId) === f.id);
+    const locIds = new Set(locations.map(l => l.id));
+    const chapters = chs.filter(c => c.locationId && locIds.has(Number(c.locationId)));
+    return { faction: f, members, locations, items, chapters };
+  });
+
+  const diplomacy = [];
+  for (const f of factions) {
+    const rawRels = [
+      ...(Array.isArray(f.diplomacy) ? f.diplomacy : []),
+      ...(Array.isArray(f.relationships) ? f.relationships : [])
+    ];
+    for (const rel of rawRels) {
+      const target = byId.get(Number(rel.targetEntityId ?? rel.entityId));
+      if (!target || target.id === f.id || target.kind !== 'faction') continue;
+      diplomacy.push({
+        from: f,
+        to: target,
+        stance: String(rel.stance || rel.relation || '中立').trim(),
+        note: String(rel.note || '').trim()
+      });
+    }
+  }
+  return { groups, diplomacy };
+}
+
+/**
+ * 计算任意世界观对象的双向关联（关联角色、地点、势力、物品与登场章节）
+ */
+function resolveEntityBacklinks(entity, allEntities = [], allChapters = [], allOutline = []) {
+  if (!entity) return { linkedEntities: [], chapters: [], outlineBeats: [] };
+  const list = Array.isArray(allEntities) ? allEntities : [];
+  const name = String(entity.name || '').trim();
+  const linkedEntities = [];
+  for (const other of list) {
+    if (!other || other.id === entity.id) continue;
+    const hitByFk = Number(other.factionId) === entity.id || Number(other.locationId) === entity.id ||
+      Number(entity.factionId) === other.id || Number(entity.locationId) === other.id ||
+      (Array.isArray(other.relationships) && other.relationships.some(r => Number(r.entityId ?? r.targetEntityId) === entity.id)) ||
+      (Array.isArray(entity.relationships) && entity.relationships.some(r => Number(r.entityId ?? r.targetEntityId) === other.id));
+    const hitByText = name && `${other.description || ''} ${other.appearance || ''}`.includes(name);
+    if (hitByFk || hitByText) linkedEntities.push(other);
+  }
+  const chapters = (Array.isArray(allChapters) ? allChapters : []).filter(c =>
+    Number(c.locationId) === entity.id || (name && String(c.content || '').includes(name))
+  );
+  const outlineBeats = (Array.isArray(allOutline) ? allOutline : []).filter(o =>
+    Number(o.locationId) === entity.id || (name && `${o.title || ''} ${o.summary || ''}`.includes(name))
+  );
+  return { linkedEntities, chapters, outlineBeats };
+}
+

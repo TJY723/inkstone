@@ -97,6 +97,14 @@ VIEWS.quick = {
         </div>
       </header>
 
+      <!-- 渐进式 4 灵感入口（一句话 / 角色 / 关系 / 法则） -->
+      <section class="dash-spark-grid" aria-label="渐进式灵感入口">
+        <button type="button" class="dash-spark-card" data-qk-spark="sentence"><div class="dash-spark-ico">${ICO.spark}</div><div class="dash-spark-txt"><b>从一句话推演</b><span>只写一句脑洞，长出整套角色与舞台</span></div></button>
+        <button type="button" class="dash-spark-card" data-qk-spark="character"><div class="dash-spark-ico">${ICO.user}</div><div class="dash-spark-txt"><b>从角色出发</b><span>先定一位主角，外挂与矛盾自然生长</span></div></button>
+        <button type="button" class="dash-spark-card" data-qk-spark="relationship"><div class="dash-spark-ico">${ICO.flow}</div><div class="dash-spark-txt"><b>从关系出发</b><span>用师徒、死敌或羁绊撑起开局</span></div></button>
+        <button type="button" class="dash-spark-card" data-qk-spark="worldrule"><div class="dash-spark-ico">${ICO.scale}</div><div class="dash-spark-txt"><b>从法则出发</b><span>先立奇特世界规则，再演化众生百态</span></div></button>
+      </section>
+
       <!-- Live Recipe Bar: 当前词条配方 -->
       <section class="qk-recipe-card" aria-label="当前故事配方">
         <div class="qk-recipe-head">
@@ -548,6 +556,9 @@ function bindQuickView(box, novelId) {
   $('#qk-open-map', box)?.addEventListener('click', () => go('world', { tab: 'map' }));
   $('#qk-open-abilities', box)?.addEventListener('click', () => go('world', { tab: 'abilities' }));
   $('#qk-open-chars', box)?.addEventListener('click', () => go('world', { tab: 'characters' }));
+  $$('[data-qk-spark]', box).forEach(btn => {
+    btn.onclick = () => { if (typeof openSparkWeaverDialog === 'function') openSparkWeaverDialog(btn.dataset.qkSpark); };
+  });
 
   const toggleKits = $('#qk-toggle-kits', box);
   if (toggleKits) toggleKits.onclick = () => { _quickShowKits = !_quickShowKits; VIEWS.quick.render(); };

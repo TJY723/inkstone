@@ -1612,7 +1612,7 @@ function bindSettings() {
 
 /* 导入始终恢复为独立作品；数字 ID 只在原数据库内有意义。 */
 const BACKUP_TABLES = ['novels', 'chapters', 'entities', 'notes', 'outline', 'prompts', 'revisions', 'drafts', 'ideas', 'timeline'];
-const BACKUP_REFERENCES = { novelId: 'novels', chapterId: 'chapters', sourceChapterId: 'chapters', flashbackTargetChapterId: 'chapters', entityId: 'entities', targetEntityId:'entities', locationId: 'entities', holderEntityId: 'entities', itemEntityId: 'entities', fromLocationId: 'entities', toLocationId: 'entities', noteId: 'notes',
+const BACKUP_REFERENCES = { novelId: 'novels', chapterId: 'chapters', sourceChapterId: 'chapters', flashbackTargetChapterId: 'chapters', entityId: 'entities', targetEntityId:'entities', factionId: 'entities', locationId: 'entities', holderEntityId: 'entities', itemEntityId: 'entities', fromLocationId: 'entities', toLocationId: 'entities', noteId: 'notes',
   outlineId: 'outline', draftId: 'drafts', revisionId: 'revisions', timelineId: 'timeline', compositionKey: 'drafts' };
 
 function backupReferenceId(key, value) {

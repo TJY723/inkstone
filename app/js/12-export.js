@@ -63,6 +63,7 @@ function openExportDialog() {
     return;
   }
   const novelId = S.novel.id;
+  const chars = S.entities.filter(e => e.kind === 'character' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e)));
 
   const formats = [
     { id: 'txt',  label: 'TXT 纯文本',   desc: '各平台通投，最通用', icon: ICO.text },
@@ -71,16 +72,17 @@ function openExportDialog() {
   ];
 
   openDialog({
-    title: '导出作品',
+    title: '作品发布与世界观跨平台导出',
     wide: true,
     hideOk: true,
     body: `
       <div class="field">
         <label class="label">作品：《${esc(S.novel.title)}》</label>
         <p style="color:var(--ink-mute);font-size:13px;margin-top:4px">
-          ${S.chapters.length} 章 · ${fmtNum(S.counts[S.novel.id] && S.counts[S.novel.id].wc || 0)} 字
+          ${S.chapters.length} 章 · ${fmtNum(S.counts[S.novel.id] && S.counts[S.novel.id].wc || 0)} 字 · ${S.entities.length} 条设定
         </p>
       </div>
+      <div class="sec-head" style="margin:6px 0 8px"><span class="sec-title">正文出版格式</span></div>
       <div class="export-formats">
         ${formats.map(f => `
           <button class="export-card" data-fmt="${f.id}">
@@ -89,12 +91,47 @@ function openExportDialog() {
             <span class="export-desc">${f.desc}</span>
           </button>`).join('')}
       </div>
-      <div class="field">
-        <label class="label"><input type="checkbox" id="exp-toc" checked> 包含目录</label>
-        <label class="label" style="margin-top:8px"><input type="checkbox" id="exp-meta" checked> 包含作品信息（题材、简介）</label>
-        <label class="label" style="margin-top:8px"><input type="checkbox" id="exp-only-written" checked> 只导出有正文的章节</label>
+      <div class="field row-wrap" style="gap:18px;margin:10px 0 4px">
+        <label class="label" style="margin:0"><input type="checkbox" id="exp-toc" checked> 包含目录</label>
+        <label class="label" style="margin:0"><input type="checkbox" id="exp-meta" checked> 包含作品信息（题材、简介）</label>
+        <label class="label" style="margin:0"><input type="checkbox" id="exp-only-written" checked> 只导出有正文的章节</label>
       </div>
-      <div class="imp-foot">
+
+      <div class="hr" style="margin:14px 0"></div>
+      <div class="sec-head" style="margin:6px 0 8px"><span class="sec-title">世界观展示站、设定集与跨平台生态</span></div>
+      <div class="export-formats">
+        <button type="button" class="export-card" data-eco="html-site">
+          <span class="export-ico">${ICO.globe}</span>
+          <span class="export-label">独立世界展示站</span>
+          <span class="export-desc">单文件交互式 HTML 百科站</span>
+        </button>
+        <button type="button" class="export-card" data-eco="lorebook-md">
+          <span class="export-ico">${ICO.layers}</span>
+          <span class="export-label">设定集 Markdown</span>
+          <span class="export-desc">完整人物/势力/能力/时间轴</span>
+        </button>
+        <button type="button" class="export-card" data-eco="world-info">
+          <span class="export-ico">${ICO.world}</span>
+          <span class="export-label">通用世界书 JSON</span>
+          <span class="export-desc">兼容 SillyTavern Lorebook</span>
+        </button>
+      </div>
+
+      ${chars.length ? `<div class="field" style="margin-top:12px">
+        <label class="label" for="exp-char-pick">单角色导出（独立角色图鉴 & 酒馆角色卡 V2）</label>
+        <div class="row-wrap" style="gap:8px;align-items:center">
+          <select class="select" id="exp-char-pick" style="flex:1;min-width:160px">
+            ${chars.map(c => `<option value="${c.id}" data-i18n-skip>${esc(c.name)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-sm" id="exp-char-html">${ICO.card}角色图鉴 HTML</button>
+          <button type="button" class="btn btn-sm btn-primary" id="exp-char-png">${ICO.image}酒馆 V2 PNG 卡</button>
+          <button type="button" class="btn btn-sm" id="exp-char-json">酒馆 V2 JSON</button>
+        </div>
+      </div>` : ''}
+
+      <div class="imp-foot" style="margin-top:14px">
+        <button type="button" class="btn btn-ghost" id="exp-world-json">${ICO.dl}世界结构化 JSON</button>
+        <span class="spacer" style="flex:1"></span>
         <button class="btn" data-dlg-cancel>取消</button>
       </div>`
   });
@@ -116,6 +153,43 @@ function openExportDialog() {
       } finally { exporting = false; btn.disabled = false; }
     };
   });
+
+  $$('[data-eco]').forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.dataset.eco;
+      if (k === 'html-site' && typeof exportWorldShowcaseSite === 'function') exportWorldShowcaseSite(S.novel, S.entities, S.chapters, S.outline, S.timeline);
+      else if (k === 'lorebook-md' && typeof buildLorebookMarkdown === 'function') {
+        downloadText(buildLorebookMarkdown(S.novel, S.entities, S.chapters, S.timeline), `${safeName(S.novel.title)}-设定集.md`, 'text/markdown');
+        toast('已导出结构化设定集 (Markdown)', 'ok');
+      } else if (k === 'world-info' && typeof exportWorldInfoJSON === 'function') exportWorldInfoJSON(S.novel, S.entities);
+    };
+  });
+
+  $$('#exp-world-json').forEach(wj => {
+    if (typeof buildWorldDataPackage === 'function') {
+      wj.onclick = () => {
+        downloadJSON(buildWorldDataPackage(S.novel, S.entities, S.outline, S.chapters, S.timeline), `${safeName(S.novel.title)}-world-v3.json`);
+        toast('已导出世界结构化数据包 (JSON)', 'ok');
+      };
+    }
+  });
+
+  const pickChar = () => {
+    const id = Number($$('#exp-char-pick')[0]?.value);
+    return chars.find(c => c.id === id) || chars[0];
+  };
+  $$('#exp-char-html').forEach(el => el.addEventListener('click', () => {
+    const ch = pickChar();
+    if (ch && typeof exportCharacterSheetFile === 'function') exportCharacterSheetFile(ch, S.novel, S.entities);
+  }));
+  $$('#exp-char-json').forEach(el => el.addEventListener('click', () => {
+    const ch = pickChar();
+    if (ch && typeof exportSillyTavernCardV2JSON === 'function') exportSillyTavernCardV2JSON(ch, S.novel, S.entities);
+  }));
+  $$('#exp-char-png').forEach(el => el.addEventListener('click', async () => {
+    const ch = pickChar();
+    if (ch && typeof exportSillyTavernCardV2PNG === 'function') await exportSillyTavernCardV2PNG(ch, S.novel, S.entities);
+  }));
 }
 
 /* ---------- 导出核心 ---------- */
