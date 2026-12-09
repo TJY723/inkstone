@@ -232,3 +232,159 @@ test('Backup export and import preserves visualStyle, plotBranches, and remaps f
   assert.equal(newChar.factionId, newFac.id, 'Character factionId must be remapped to cloned faction ID');
   assert.notEqual(newChar.id, charId);
 });
+
+test('installDemoWorldZeroTheorem installs idempotently with canonical Leng Yiyi persona and cloneDemoWorldForRemix remaps all foreign keys', async () => {
+  const env = await createPhase1Env();
+  const { ctx } = env;
+
+  const firstId = await ctx.installDemoWorldZeroTheorem({ select: true });
+  const secondId = await ctx.installDemoWorldZeroTheorem({ select: true });
+  assert.equal(secondId, firstId, 'Installing demo world twice without remix must return existing ID');
+
+  const demoNovel = await ctx.dbGet('novels', firstId);
+  assert.equal(demoNovel.demoKey, 'zero-theorem');
+  assert.match(demoNovel.title, /冷依依/);
+  assert.ok(Array.isArray(demoNovel.plotBranches) && demoNovel.plotBranches.length === 2);
+
+  const ents = await ctx.dbBy('entities', 'novelId', firstId);
+  const chars = ents.filter(e => e.kind === 'character');
+  const factions = ents.filter(e => e.kind === 'faction');
+  const locs = ents.filter(e => e.kind === 'location');
+  const items = ents.filter(e => e.kind === 'item');
+  const rules = ents.filter(e => e.kind === 'rule');
+  const events = ents.filter(e => e.kind === 'event');
+  assert.equal(chars.length, 4);
+  assert.equal(factions.length, 3);
+  assert.equal(locs.length, 5);
+  assert.equal(items.length, 3);
+  assert.equal(rules.length, 2);
+  assert.equal(events.length, 2);
+  assert.equal(ents.some(e => JSON.stringify(e).includes('bz-portrait.jpg')), false);
+
+  const lyy = chars.find(c => c.name === '冷依依');
+  assert.ok(lyy);
+  for (const trait of ['18岁', '165cm', '冷银白色长直发', '浅冰蓝灰色', '交叉银色发夹', '蓝色水晶长耳坠', '白衬衫', '黑领带', '外套', '百褶裙', '短靴', '唐玖延']) {
+    assert.ok(
+      (lyy.appearance + lyy.description).includes(trait),
+      `Canonical trait "${trait}" must be preserved on 冷依依`
+    );
+  }
+  assert.ok(Array.isArray(lyy.gallery) && lyy.gallery.length >= 4);
+
+  const tls = await ctx.dbBy('timeline', 'novelId', firstId);
+  const outline = await ctx.dbBy('outline', 'novelId', firstId);
+  const chaps = await ctx.dbBy('chapters', 'novelId', firstId);
+  assert.equal(tls.length, 5);
+  assert.equal(outline.length, 6);
+  assert.equal(chaps.length, 3);
+  assert.ok(chaps.some(c => Array.isArray(c.sceneImages) && c.sceneImages.length > 0));
+
+  const remixId = await ctx.cloneDemoWorldForRemix();
+  assert.notEqual(remixId, firstId);
+  const remixNovel = await ctx.dbGet('novels', remixId);
+  assert.ok(!remixNovel.demoKey, 'Cloned remix novel must clear demoKey');
+  assert.equal(remixNovel.plotBranches.length, 2);
+
+  const rEnts = await ctx.dbBy('entities', 'novelId', remixId);
+  const rChars = rEnts.filter(e => e.kind === 'character');
+  const rLyy = rChars.find(c => c.name === '冷依依');
+  const rObs = rEnts.find(e => e.kind === 'faction' && e.name === '霜港观测院');
+  const rLocIds = new Set(rEnts.filter(e => e.kind === 'location').map(l => l.id));
+  const rItemIds = new Set(rEnts.filter(e => e.kind === 'item').map(it => it.id));
+  assert.equal(rLyy.factionId, rObs.id, 'Remix character factionId must point to cloned faction');
+  assert.ok(rLocIds.has(rLyy.locationId), 'Remix character locationId must point to cloned location');
+  for (const row of rLyy.timelineLedger || []) {
+    if (row.locationId) assert.ok(rLocIds.has(row.locationId), 'Remix ledger locationId must remap');
+    for (const it of row.items || []) {
+      if (it.itemEntityId) assert.ok(rItemIds.has(it.itemEntityId), 'Remix ledger itemEntityId must remap');
+    }
+  }
+});
+
+test('collectNovelVisualAssets deduplicates URLs, excludes unconfirmed entities, and gathers cover/map/portraits/scenes', async () => {
+  const env = await createPhase1Env();
+  const { ctx } = env;
+  const novel = {
+    title: '视觉集',
+    coverImage: 'data:image/png;base64,COVER',
+    worldMap: { backdropImage: 'data:image/png;base64,MAP' }
+  };
+  const entities = [
+    { kind: 'character', name: '冷依依', authority: 'user_confirmed', portrait: 'assets/a.jpg', gallery: [{ label: '二号', url: 'assets/a.jpg' }, { label: '三号', url: 'assets/b.jpg' }] },
+    { kind: 'character', name: '待确认幽灵', authority: 'ai_unconfirmed', status: 'candidate', portrait: 'assets/ghost.jpg' }
+  ];
+  const chapters = [
+    { title: '第一章', sceneImages: [{ dataUrl: 'assets/scene1.jpg' }, { dataUrl: 'data:image/png;base64,COVER' }] }
+  ];
+  const assets = ctx.collectNovelVisualAssets(novel, entities, chapters);
+  const urls = Array.from(assets.map(a => a.url));
+  assert.deepEqual(urls, [
+    'data:image/png;base64,COVER',
+    'data:image/png;base64,MAP',
+    'assets/a.jpg',
+    'assets/b.jpg',
+    'assets/scene1.jpg'
+  ]);
+});
+
+test('aiGenerateImage passes referenceImage, falls back on HTTP 400 when image param unsupported, and redacts API keys', async () => {
+  const env = await createPhase1Env();
+  const { ctx } = env;
+  const calls = [];
+  ctx.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    calls.push(body);
+    if (calls.length === 1) {
+      return { ok: false, status: 400, text: async () => 'unknown response_format sk-topsecret123456' };
+    }
+    if (calls.length === 2 && body.image) {
+      return { ok: false, status: 400, text: async () => 'image parameter unsupported' };
+    }
+    return {
+      ok: true,
+      json: async () => ({ data: [{ b64_json: 'AAAA' }] })
+    };
+  };
+  const cfg = {
+    provider: 'openai-compatible',
+    endpoint: 'https://example.com/v1/images/generations',
+    model: 'seedream-test',
+    apiKey: 'sk-topsecret123456'
+  };
+  const res = await ctx.aiGenerateImage({
+    prompt: '银发少女站在雨夜断桥上',
+    referenceImage: 'data:image/png;base64,REF'
+  }, cfg);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[0].image, 'data:image/png;base64,REF');
+  assert.equal(calls[2].image, undefined);
+  assert.ok(res.dataUrl.startsWith('data:image/'));
+
+  ctx.fetch = async () => ({ ok: false, status: 500, text: async () => 'bad key sk-topsecret123456' });
+  await assert.rejects(
+    () => ctx.aiGenerateImage({ prompt: 'test', referenceImage: 'data:image/png;base64,REF' }, cfg),
+    err => !err.message.includes('sk-topsecret123456')
+  );
+});
+
+test('buildWorldShowcaseHTML renders atmospheric theme, character filmstrip, atlas backdrop, trajectory selector, and illustrated reader', async () => {
+  const env = await createPhase1Env();
+  const { ctx } = env;
+  const demoId = await ctx.installDemoWorldZeroTheorem({ select: true });
+  const novel = await ctx.dbGet('novels', demoId);
+  const ents = await ctx.dbBy('entities', 'novelId', demoId);
+  const chaps = await ctx.dbBy('chapters', 'novelId', demoId);
+  const outline = await ctx.dbBy('outline', 'novelId', demoId);
+  const tl = await ctx.dbBy('timeline', 'novelId', demoId);
+
+  const html = ctx.buildWorldShowcaseHTML(novel, ents, chaps, outline, tl);
+  assert.match(html, /class="dark"/);
+  assert.match(html, /data-sc-char=/);
+  assert.match(html, /data-sc-ref=/);
+  assert.match(html, /id="sc-ter-btn"/);
+  assert.match(html, /id="sc-traj-sel"/);
+  assert.match(html, /city-map\.jpg/);
+  assert.match(html, /id="sc-font-up"/);
+  assert.match(html, /零号定理双人同盟确立/);
+  assert.match(html, /分支 A · 天台亮牌/);
+});

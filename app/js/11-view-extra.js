@@ -310,20 +310,30 @@ VIEWS.timeline = {
                 <button class="btn btn-ai btn-sm" id="tl-gen">${ICO.spark}AI 自动提取</button>
               </div>
             </div>
-            ${tl.length ? `<div class="tl-list">${tl.map((e, i) => `
+            ${tl.length ? `<div class="tl-list">${tl.map((e, i) => {
+              const txt = `${e.title || ''} ${e.description || ''}`;
+              const explicit = Array.isArray(e.relatedEntities) ? e.relatedEntities.map(Number) : [];
+              const linked = S.entities.filter(ent =>
+                explicit.includes(ent.id) || (ent.name && txt.includes(ent.name))
+              ).slice(0, 6);
+              return `
               <div class="tl-item" data-tl="${e.id}">
                 <div class="tl-dot"></div>
                 ${i < tl.length - 1 ? '<div class="tl-line"></div>' : ''}
                 <div class="tl-content">
-                  <div class="tl-time">${esc(e.time || '未知时间')}</div>
-                  <div class="tl-title">${esc(e.title)}</div>
-                  ${e.description ? `<div class="tl-desc">${esc(e.description)}</div>` : ''}
+                  <div class="tl-time" data-i18n-skip>${esc(e.time || '未知时间')}</div>
+                  <div class="tl-title" data-i18n-skip>${esc(e.title)}</div>
+                  ${e.description ? `<div class="tl-desc" data-i18n-skip>${esc(e.description)}</div>` : ''}
+                  ${linked.length ? `<div class="row-wrap" style="margin:6px 0" data-i18n-skip>
+                    ${linked.map(ent => `<button type="button" class="tag tag-jade" data-tl-jump="${ent.id}" data-tl-kind="${esc(ent.kind)}">${esc(ent.name)}</button>`).join('')}
+                  </div>` : ''}
                   <div class="tl-actions">
                     <button class="btn btn-sm" data-edit="${e.id}">编辑</button>
                     <button class="btn btn-sm btn-ghost" data-del="${e.id}">删除</button>
                   </div>
                 </div>
-              </div>`).join('')}</div>`
+              </div>`;
+            }).join('')}</div>`
               : emptyBox(ICO.clock, '时间线还是空的',
                   '添加关键事件，或让 AI 从章节正文里自动提取时间节点。',
                   `<button class="btn btn-ai" id="tl-gen2">${ICO.spark}AI 自动提取</button>`)}
@@ -345,6 +355,15 @@ VIEWS.timeline = {
 
 function bindTimeline() {
   const box = $('#view-timeline');
+  $$('[data-tl-jump]', box).forEach(b => b.onclick = () => {
+    const id = +b.dataset.tlJump;
+    const kind = b.dataset.tlKind;
+    if (kind === 'character') return go('world', { tab: 'characters', entityId: id });
+    if (kind === 'location')  return go('world', { tab: 'map', locationId: id });
+    if (kind === 'faction')   return go('world', { tab: 'factions', factionId: id });
+    if (kind === 'item')      return go('world', { tab: 'items', itemId: id });
+    return go('world', { tab: 'cards', entityId: id });
+  });
   const add = $('#tl-add');
   const gen = $('#tl-gen');
   const gen2 = $('#tl-gen2');

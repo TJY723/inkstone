@@ -12,7 +12,7 @@ const here = path.dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Z]:
 const root = path.resolve(here, '../..');
 const [lang = 'zh', W = '1440', H = '900'] = process.argv.slice(2);
 const APP_PORT = 5198, MOCK_PORT = 5199;
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
 
 // 1. 静态页面服务
 const server = http.createServer((q, s) => {

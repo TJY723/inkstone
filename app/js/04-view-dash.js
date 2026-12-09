@@ -57,6 +57,16 @@ VIEWS.dash = {
     miniMapSvg += `</svg>`;
 
     box.innerHTML = `<div class="mag-page">
+      ${novel.demoKey === 'zero-theorem' ? `<div class="demo-banner">
+        <div class="demo-banner-copy">
+          <span class="tag tag-jade">${ICO.spark}内置旗舰示例世界</span>
+          <span>无需配置 API，即可浏览完整角色立绘、城市舆图、时间段演化与独立展示站</span>
+        </div>
+        <div class="row-wrap">
+          <button type="button" class="btn btn-sm btn-primary" id="d-remix-demo">${ICO.branch}复制为我的二创副本</button>
+          <button type="button" class="btn btn-sm" id="d-new-own">${ICO.plus}新建我的原创世界</button>
+        </div>
+      </div>` : ''}
       <!-- 第一幕：数字杂志封面跨页（左文雅编排 + 右立体书封雕塑台） -->
       <section class="mag-spread">
         <div class="mag-editorial">
@@ -215,6 +225,13 @@ VIEWS.dash = {
       btn.onclick = () => openSparkWeaverDialog(btn.dataset.sparkMode);
     });
     $('#d-first-ch').onclick = () => (hasOutline && !S.chapters.length) ? go('outline') : chapterDialog();
+    $('#d-remix-demo')?.addEventListener('click', async () => {
+      if (typeof cloneDemoWorldForRemix !== 'function') return;
+      await cloneDemoWorldForRemix();
+      renderView('dash');
+      toast('已生成可自由修改的独立二创副本', 'ok');
+    });
+    $('#d-new-own')?.addEventListener('click', () => novelDialog());
     $('#d-delete').onclick = () => confirmTrashNovel(novel);
     $$('[data-dash-view]',box).forEach(button=>button.onclick=()=>go(button.dataset.dashView));
     $$('[data-dash-world]',box).forEach(button=>button.onclick=()=>go('world',{tab:button.dataset.dashWorld}));

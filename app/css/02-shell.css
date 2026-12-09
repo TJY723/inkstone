@@ -215,8 +215,8 @@ body.nav-collapsed .rail-btn[data-tip]:hover::after {
   flex: 0 0 62px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 0 24px;
+  gap: 10px;
+  padding: 0 18px;
   border-bottom: 1px solid var(--line);
   background: var(--glass-hud);
   backdrop-filter: blur(12px) saturate(1.15);
@@ -233,20 +233,22 @@ body.nav-collapsed .rail-btn[data-tip]:hover::after {
 .masthead-nav {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-left: 8px;
+  gap: 0;
+  margin-left: 4px;
 }
 .masthead-nav > .rail-btn {
   width: auto;
   height: 62px;
-  padding: 0 11px;
+  padding: 0 8px;
   margin-bottom: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--ink-mute);
   gap: 5px;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .masthead-nav > .rail-btn svg { display: none; }
 .masthead-nav > .rail-btn .rail-step {
@@ -287,11 +289,13 @@ body.nav-collapsed .rail-btn[data-tip]:hover::after {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 10px;
+  padding: 0 8px;
   font-size: 14px;
   font-weight: 400;
   color: var(--ink-mute);
   border-radius: 0;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .masthead-more > summary:hover { background: transparent; color: var(--ink); }
 .masthead-more > summary.on { color: var(--ink); font-weight: 550; }
@@ -380,8 +384,13 @@ body.nav-collapsed .rail-btn[data-tip]:hover::after {
   border-radius: var(--r-md);
   background: var(--paper-raised);
   box-shadow: var(--sh-1);
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
+body.agent-open .masthead .rail-brand-txt,
+body.agent-open .masthead-nav > .rail-btn .rail-step { display: none; }
+body.agent-open .masthead .novel-switch .ns-current { max-width: 132px; }
 .novel-switch:empty { display: none; }
 .novel-switch button {
   height: 32px;

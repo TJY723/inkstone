@@ -92,6 +92,7 @@ async function createPhase1Env({indexedDB = new IDBFactory()} = {}) {
     '02h-story-kits.js',
     '02i-image-gen.js',
     '02j-world-ledger.js',
+    '02k-demo-world.js',
     '03b-ai-panel.js',
     '05-view-write.js',
     '06-view-world.js',

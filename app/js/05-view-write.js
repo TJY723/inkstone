@@ -81,6 +81,7 @@ VIEWS.write = {
               ${S.entities.filter(e => e.kind === 'location' && (typeof isUnconfirmedEntity !== 'function' || !isUnconfirmedEntity(e))).map(l =>
                 `<option value="${l.id}" ${Number(ch.locationId) === l.id ? 'selected' : ''} data-i18n-skip>${esc(l.name)}</option>`).join('')}
             </select>
+            <button type="button" class="btn btn-sm btn-ghost btn-icon" id="w-loc-map" title="在世界舆图查看地点" aria-label="在世界舆图查看地点">${ICO.pin}</button>
             <button class="btn btn-sm btn-ghost" id="w-state-card" title="查看本章人物状态、数值、持有物校验台账">状态台账</button>
             <button class="btn btn-sm btn-ghost" id="w-scene-img" title="总结本幕人物与地点，AI 生成场景画面">${ICO.spark}这一幕画面</button>
             <button class="btn btn-sm btn-ghost" id="w-continue" title="AI 续写当前章">${ICO.spark}续写</button>
@@ -206,6 +207,10 @@ function bindWrite(box, ch) {
       toast(nextLoc ? '已绑定本章发生地点' : '已取消本章地点绑定', 'ok');
     };
   }
+  const wLocMap = $('#w-loc-map', box);
+  if (wLocMap) {
+    wLocMap.onclick = () => go('world', { tab: 'map', locationId: ch.locationId ? Number(ch.locationId) : undefined });
+  }
   const sceneBtn = $('#w-scene-img', box);
   if (sceneBtn && typeof openSceneVisualizerDialog === 'function') {
     sceneBtn.onclick = () => openSceneVisualizerDialog(ch);
@@ -238,8 +243,9 @@ function bindWrite(box, ch) {
             ? resolveCharacterSnapshotAtChapter(c, chNum, S.entities) : null;
           if (!snap) return null;
           const fac = c.factionId ? factions.find(f => f.id === Number(c.factionId)) : null;
-          return { ...snap, portrait: c.portrait || '', factionName: fac?.name || '' };
+          return { ...snap, id: c.id, factionId: fac?.id || null, portrait: c.portrait || '', factionName: fac?.name || '' };
         }).filter(Boolean);
+        const itemsEnts = S.entities.filter(e => e.kind === 'item');
         stateDrawer.innerHTML = rows.length
           ? `<div class="sec-head" style="margin:0;flex-wrap:wrap;gap:8px">
                <span class="sec-title">第 ${chNum} 章 · 角色状态、形象锚点与持有物台账</span>
@@ -251,16 +257,23 @@ function bindWrite(box, ch) {
              </div>
              ${rows.slice(0, 6).map(r => `<div class="w-state-row" data-i18n-skip>
                ${r.portrait ? `<img src="${esc(r.portrait)}" alt="${esc(r.name)}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid var(--line)">` : ''}
-               <b>${esc(r.name)}</b>
-               ${r.factionName ? `<span class="tag tag-line">${esc(r.factionName)}</span>` : ''}
+               <button type="button" class="codex-link-chip" data-ws-open-char="${r.id}"><b>${esc(r.name)}</b></button>
+               ${r.factionName ? `<button type="button" class="tag tag-line" data-ws-open-fac="${r.factionId}">${esc(r.factionName)}</button>` : ''}
                ${r.powerRank ? `<span class="tag tag-jade">${esc(r.powerRank)}</span>` : ''}
-               ${r.locationName ? `<span class="tag tag-line">${ICO.pin} ${esc(r.locationName)}</span>` : ''}
+               ${r.locationName ? (r.locationId ? `<button type="button" class="tag tag-line" data-ws-open-loc="${r.locationId}">${ICO.pin} ${esc(r.locationName)}</button>` : `<span class="tag tag-line">${ICO.pin} ${esc(r.locationName)}</span>`) : ''}
                ${r.status ? `<span class="small muted">${esc(r.status)}</span>` : ''}
                ${r.appearance ? `<span class="small muted">外貌：${esc(r.appearance.slice(0, 40))}</span>` : ''}
-               ${r.itemsHeld.length ? `<span class="small">持有：${esc(r.itemsHeld.map(it => it.name).join('、'))}</span>` : ''}
+               ${r.itemsHeld.length ? `<span class="small">持有：${r.itemsHeld.map(it => {
+                 const m = itemsEnts.find(x => (it.itemEntityId && x.id === Number(it.itemEntityId)) || x.name === it.name);
+                 return m ? `<button type="button" class="codex-link-chip" data-ws-open-item="${m.id}">${esc(it.name)}</button>` : esc(it.name);
+               }).join('、')}</span>` : ''}
              </div>`).join('')}`
           : `<div class="small muted">尚未录入角色档案，可在「世界观 → 角色图鉴」完善人物数值、外貌锚点与分章持有物。</div>`;
         $('#w-open-world-char', stateDrawer)?.addEventListener('click', () => go('world', { tab: 'characters' }));
+        $$('[data-ws-open-char]', stateDrawer).forEach(b => b.onclick = () => go('world', { tab: 'characters', entityId: +b.dataset.wsOpenChar }));
+        $$('[data-ws-open-fac]', stateDrawer).forEach(b => b.onclick = () => go('world', { tab: 'factions', factionId: +b.dataset.wsOpenFac }));
+        $$('[data-ws-open-loc]', stateDrawer).forEach(b => b.onclick = () => go('world', { tab: 'map', locationId: +b.dataset.wsOpenLoc }));
+        $$('[data-ws-open-item]', stateDrawer).forEach(b => b.onclick = () => go('world', { tab: 'items', itemId: +b.dataset.wsOpenItem }));
         $('#w-drawer-scene', stateDrawer)?.addEventListener('click', () => {
           if (typeof openSceneVisualizerDialog === 'function') openSceneVisualizerDialog(ch);
         });

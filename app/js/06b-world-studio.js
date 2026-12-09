@@ -96,25 +96,48 @@ const WORLD_STUDIO = (() => {
     const locs = _confirmed('location');
     const factions = _confirmed('faction');
     const charFaction = sel.factionId ? factions.find(f => f.id === Number(sel.factionId)) : null;
+    const galleryList = [];
+    if (sel.portrait) galleryList.push({ label: '主定妆立绘', url: sel.portrait });
+    (Array.isArray(sel.gallery) ? sel.gallery : []).forEach((g, idx) => {
+      const url = typeof g === 'string' ? g : (g?.url || '');
+      const label = (typeof g === 'object' && g?.label) || `切面 ${idx + 1}`;
+      if (url && !galleryList.some(x => x.url === url)) galleryList.push({ label, url });
+    });
+    const activePoster = (_worldCharRefUrl && galleryList.some(g => g.url === _worldCharRefUrl))
+      ? _worldCharRefUrl
+      : (sel.portrait || galleryList[0]?.url || '');
+    const isRefView = Boolean(activePoster && sel.portrait && activePoster !== sel.portrait);
+    const itemsList = _confirmed('item');
+    const heldItems = (snap?.itemsHeld || []).map(it => {
+      const match = itemsList.find(x => (it.itemEntityId && x.id === Number(it.itemEntityId)) || x.name === it.name);
+      return { name: it.name, id: match?.id || null };
+    });
+    const mentionedChaps = S.chapters.filter(c => (c.content || '').includes(sel.name) || (c.summary || '').includes(sel.name));
 
     box.innerHTML = `
       <div class="codex-char-shell">
         <div class="codex-char-stage">
           <aside class="codex-poster-col">
-            <div class="codex-poster" data-i18n-skip>
-              ${sel.portrait
-                ? `<img src="${esc(sel.portrait)}" alt="${esc(sel.name)}">`
+            <div class="codex-poster ${isRefView ? 'is-ref-view' : ''}" data-i18n-skip>
+              ${activePoster
+                ? `<img src="${esc(activePoster)}" alt="${esc(sel.name)}">`
                 : `<div class="codex-poster-mono">${esc((sel.name || '?')[0])}</div>`}
               <div class="codex-poster-overlay">
                 <div class="row-wrap">
                   ${snap?.role ? `<span class="tag tag-line">${esc(snap.role)}</span>` : ''}
-                  ${charFaction ? `<span class="tag tag-jade">${esc(charFaction.name)}</span>` : ''}
+                  ${charFaction ? `<button type="button" class="tag tag-jade" data-char-jump-fac="${charFaction.id}">${esc(charFaction.name)}</button>` : ''}
                   ${snap?.powerRank ? `<span class="tag tag-gild">${esc(snap.powerRank)}</span>` : ''}
                 </div>
                 <h2>${esc(sel.name)}</h2>
                 ${snap?.status ? `<div class="codex-poster-meta">${esc(snap.status)}</div>` : ''}
               </div>
             </div>
+            ${galleryList.length > 1 ? `<div class="codex-ref-strip" data-i18n-skip>
+              ${galleryList.map(g => `<button type="button" class="codex-ref-thumb ${g.url === activePoster ? 'on' : ''}" data-char-ref="${esc(g.url)}" title="${esc(g.label)}">
+                <img src="${esc(g.url)}" alt="${esc(g.label)}">
+                <span>${esc(g.label)}</span>
+              </button>`).join('')}
+            </div>` : ''}
             <div class="row-wrap" style="justify-content:center">
               <button type="button" class="btn btn-ai btn-sm" id="ws-char-gen-img">${ICO.spark}AI 生成立绘</button>
               <button type="button" class="btn btn-sm" id="ws-char-up-img">${ICO.up}上传肖像</button>
@@ -147,7 +170,7 @@ const WORLD_STUDIO = (() => {
                 </div>
                 <div>
                   <label>此时所在地点与状态</label>
-                  <p data-i18n-skip>${snap?.locationName ? `${ICO.pin} ${esc(snap.locationName)}` : '未绑定地点'} · ${esc(snap?.status || '状态待填写')}</p>
+                  <p data-i18n-skip>${snap?.locationId ? `<button type="button" class="codex-link-chip" data-char-jump-loc="${snap.locationId}">${ICO.pin} ${esc(snap.locationName)}</button>` : (snap?.locationName ? `${ICO.pin} ${esc(snap.locationName)}` : '未绑定地点')} · ${esc(snap?.status || '状态待填写')}</p>
                 </div>
                 <div>
                   <label>当前掌握能力</label>
@@ -155,10 +178,14 @@ const WORLD_STUDIO = (() => {
                 </div>
                 <div>
                   <label>当前持有物品</label>
-                  <p data-i18n-skip>${snap?.itemsHeld?.length ? esc(snap.itemsHeld.map(it => it.name).join('、')) : '此时暂无关键持有物'}</p>
+                  <p data-i18n-skip>${heldItems.length ? heldItems.map(it => it.id ? `<button type="button" class="codex-link-chip" data-char-jump-item="${it.id}">${esc(it.name)}</button>` : esc(it.name)).join(' ') : '此时暂无关键持有物'}</p>
                 </div>
               </div>
               <p class="ws-user-text" style="color:var(--ink-soft);line-height:1.85" data-i18n-skip>${esc(sel.description || '暂无人物简介。')}</p>
+              ${mentionedChaps.length ? `<div class="codex-appearances" data-i18n-skip>
+                <span class="small muted">正文出场章节：</span>
+                ${mentionedChaps.slice(0, 8).map(ch => `<button type="button" class="tag tag-line" data-char-jump-chap="${ch.id}">第${ch.orderNum || (S.chapters.indexOf(ch) + 1)}章 ${esc(shortTitle(ch.title || '', 10))}</button>`).join('')}
+              </div>` : ''}
             </div>
 
             <div class="codex-section">
@@ -237,7 +264,19 @@ const WORLD_STUDIO = (() => {
 
     $$('[data-ws-char]', box).forEach(b => b.onclick = () => {
       _worldSelectedCharId = +b.dataset.wsChar;
+      _worldCharRefUrl = null;
       renderCharacters(box);
+    });
+    $$('[data-char-ref]', box).forEach(b => b.onclick = () => {
+      _worldCharRefUrl = b.dataset.charRef;
+      renderCharacters(box);
+    });
+    $$('[data-char-jump-fac]', box).forEach(b => b.onclick = () => go('world', { tab: 'factions', factionId: +b.dataset.charJumpFac }));
+    $$('[data-char-jump-loc]', box).forEach(b => b.onclick = () => go('world', { tab: 'map', locationId: +b.dataset.charJumpLoc }));
+    $$('[data-char-jump-item]', box).forEach(b => b.onclick = () => go('world', { tab: 'items', itemId: +b.dataset.charJumpItem }));
+    $$('[data-char-jump-chap]', box).forEach(b => b.onclick = () => {
+      const ch = S.chapters.find(c => c.id === +b.dataset.charJumpChap);
+      if (ch) { S.chapter = ch; go('write'); }
     });
     $('#ws-char-add', box).onclick = () => openQuickCharModal(box);
     $('#ws-char-ai', box).onclick = () => genKind('character');
@@ -261,10 +300,20 @@ const WORLD_STUDIO = (() => {
         title: `角色立绘生成 · ${sel.name}`,
         defaultPrompt: prompt,
         defaultSize: '768x1024',
-        currentImage: sel.portrait || '',
+        currentImage: activePoster || '',
+        referenceImages: galleryList,
         onSave: async img => {
-          const saved = await _saveEntityPatch(sel.id, cur => ({ ...cur, portrait: img.dataUrl }));
-          if (saved) { Object.assign(sel, saved); renderCharacters(box); toast('角色立绘已保存', 'ok'); }
+          const saved = await _saveEntityPatch(sel.id, cur => {
+            const g = Array.isArray(cur.gallery) ? [...cur.gallery] : [];
+            if (cur.portrait && !g.some(x => (x?.url || x) === cur.portrait)) {
+              g.unshift({ label: '旧版定妆', url: cur.portrait });
+            }
+            if (!g.some(x => (x?.url || x) === img.dataUrl)) {
+              g.unshift({ label: 'AI 创作立绘', url: img.dataUrl });
+            }
+            return { ...cur, portrait: img.dataUrl, gallery: g.slice(0, 8) };
+          });
+          if (saved) { _worldCharRefUrl = img.dataUrl; Object.assign(sel, saved); renderCharacters(box); toast('角色立绘已保存', 'ok'); }
         }
       });
     };
@@ -559,27 +608,54 @@ const WORLD_STUDIO = (() => {
             </div>
           </div>
 
-          ${sys.tiers.length ? `<div class="ws-tier-list">
+          ${sys.tiers.length ? `<div class="ws-monolith-grid">
             ${sys.tiers.map(t => {
               const holders = chars.filter(c => c.powerRank === t.name);
-              return `<div class="ws-tier-row">
-                <div class="ws-tier-rank tnum">${t.rank}</div>
-                <div data-i18n-skip>
-                  <b style="font-size:15px">${esc(t.name)}</b>
-                  <div class="small muted">${esc(t.unitScale || '未设单位量级')}</div>
+              const pct = Math.min(100, Math.round((t.rank / Math.max(1, sys.tiers.length)) * 100));
+              return `<article class="ws-monolith-card">
+                <div class="ws-monolith-head">
+                  <div class="ws-tier-rank tnum">${t.rank}</div>
+                  <div style="min-width:0;flex:1" data-i18n-skip>
+                    <b>${esc(t.name)}</b>
+                    <div class="small muted">${esc(t.unitScale || '未设单位量级')}</div>
+                  </div>
+                  <div class="row-wrap">
+                    <button type="button" class="btn btn-sm btn-ghost" data-tier-edit="${esc(t.id)}">编辑</button>
+                    <button type="button" class="btn btn-sm btn-ghost" data-tier-del="${esc(t.id)}">删</button>
+                  </div>
                 </div>
-                <div class="small" data-i18n-skip>${esc(t.abilities || '暂无核心能力描述')}</div>
-                <div class="small muted" data-i18n-skip>${esc(t.limit || '无特殊限制/代价')}</div>
-                <div class="row-wrap">
-                  ${holders.map(h => `<button type="button" class="tag tag-jade" data-jump-char="${h.id}" data-i18n-skip>${esc(h.name)}</button>`).join('')}
-                  <button type="button" class="btn btn-sm btn-ghost" data-tier-edit="${esc(t.id)}">编辑</button>
-                  <button type="button" class="btn btn-sm btn-ghost" data-tier-del="${esc(t.id)}">删</button>
+                <div class="ws-monolith-bar"><span style="width:${pct}%"></span></div>
+                <div class="ws-monolith-body" data-i18n-skip>
+                  <div><span class="small muted">核心能力</span><p>${esc(t.abilities || '暂无核心能力描述')}</p></div>
+                  <div><span class="small muted">制约与代价</span><p class="muted">${esc(t.limit || '无特殊限制/代价')}</p></div>
                 </div>
-              </div>`;
+                <div class="ws-monolith-foot" data-i18n-skip>
+                  ${holders.length ? holders.map(h => `<button type="button" class="fac-member-chip" data-jump-char="${h.id}">
+                    ${h.portrait ? `<img src="${esc(h.portrait)}" alt="${esc(h.name)}">` : `<span>${esc((h.name || '?')[0])}</span>`}
+                    <span>${esc(h.name)}</span>
+                  </button>`).join('') : '<span class="small muted">暂未有角色处于此阶位</span>'}
+                </div>
+              </article>`;
             }).join('')}
           </div>` : emptyBox(ICO.scale, '还没有能力阶位表', '点击「新增能力阶位」或让 AI 按题材定制一套严谨的力量体系与单位换算表。',
             `<button type="button" class="btn btn-primary" id="ws-sys-gen2">${ICO.spark}定制生成能力体系</button>`)}
         </div>
+
+        ${rules.length ? `<div class="ws-panel-card">
+          <div class="sec-head" style="margin:0 0 12px">
+            <span class="sec-title">世界运转铁律与代价铭牌 (${rules.length})</span>
+            <button type="button" class="btn btn-sm" id="ws-rule-add">${ICO.plus}新增规则</button>
+          </div>
+          <div class="ws-rule-grid">
+            ${rules.map(r => `<article class="ws-rule-tablet" data-i18n-skip>
+              <div class="row-between">
+                <b>${esc(r.name)}</b>
+                <button type="button" class="btn btn-sm btn-ghost" data-rule-edit="${r.id}">编辑</button>
+              </div>
+              <p class="small muted ws-user-text">${esc(r.description || '暂无规则说明')}</p>
+            </article>`).join('')}
+          </div>
+        </div>` : ''}
 
         <div class="ws-panel-card">
           <div class="sec-head" style="margin:0">
@@ -619,8 +695,15 @@ const WORLD_STUDIO = (() => {
     });
     $$('[data-jump-char]', box).forEach(b => b.onclick = () => {
       _worldSelectedCharId = +b.dataset.jumpChar;
+      _worldCharRefUrl = null;
       _worldTab = 'characters';
       renderView('world');
+    });
+    const ruleAdd = $('#ws-rule-add', box);
+    if (ruleAdd) ruleAdd.onclick = () => entityDialog({ kind: 'rule' });
+    $$('[data-rule-edit]', box).forEach(b => b.onclick = () => {
+      const r = rules.find(x => x.id === +b.dataset.ruleEdit);
+      if (r) entityDialog(r);
     });
   }
 
@@ -762,10 +845,13 @@ const WORLD_STUDIO = (() => {
     });
 
     const isStar = activeStyle === 'starlight';
+    const hasBg = activeStyle === 'illustrated' && !!wmap.backdropImage;
     const bgA = activeStyle === 'tactical' ? 'var(--map-tactical-a)' : isStar ? 'var(--map-star-a)' : 'var(--map-parchment-a)';
     const bgB = activeStyle === 'tactical' ? 'var(--map-tactical-b)' : isStar ? 'var(--map-star-b)' : 'var(--map-parchment-b)';
     const gridCol = activeStyle === 'tactical' ? 'var(--map-tactical-grid)' : isStar ? 'var(--map-star-grid)' : 'var(--map-parchment-grid)';
-    const inkCol = isStar ? 'var(--map-star-ink)' : 'var(--ink)';
+    const inkCol = hasBg ? '#f4f7fb' : (isStar ? 'var(--map-star-ink)' : 'var(--ink)');
+    const labelHalo = hasBg ? ' style="paint-order:stroke;stroke:rgba(12,16,24,0.84);stroke-width:4px"' : '';
+    const subCol = hasBg ? '#b7d4f4' : 'var(--jade)';
     const borderCol = isStar ? 'var(--jade)' : 'var(--map-parchment-border)';
     const factionColors = ['#3f7d72', '#b5792f', '#8b4c42', '#4a6b8c', '#6e5a8c'];
 
@@ -801,7 +887,7 @@ const WORLD_STUDIO = (() => {
       if (!a || !b) return;
       svg += `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${borderCol}" stroke-width="2" stroke-dasharray="6 4" opacity="0.8"/>`;
       if (rt.label || rt.travelTime) {
-        svg += `<text x="${((a.x + b.x) / 2).toFixed(1)}" y="${((a.y + b.y) / 2 - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${inkCol}">${esc([rt.label, rt.travelTime].filter(Boolean).join(' · '))}</text>`;
+        svg += `<text x="${((a.x + b.x) / 2).toFixed(1)}" y="${((a.y + b.y) / 2 - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${inkCol}"${labelHalo}>${esc([rt.label, rt.travelTime].filter(Boolean).join(' · '))}</text>`;
       }
     });
 
@@ -826,8 +912,8 @@ const WORLD_STUDIO = (() => {
         ${isSel ? `<circle r="${r + 9}" fill="none" stroke="var(--jade)" stroke-width="2.2"/>` : ''}
         <circle r="${r}" fill="${st.fill}" stroke="${st.ring}" stroke-width="2"/>
         <text y="4.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${st.label}</text>
-        <text y="${r + 17}" text-anchor="middle" font-size="13" font-weight="650" fill="${inkCol}">${esc(n.name)}</text>
-        ${n.chCount || n.charsHere.length ? `<text y="${r + 31}" text-anchor="middle" font-size="10.5" fill="var(--jade)">${n.chCount ? `${n.chCount}章` : ''}${n.chCount && n.charsHere.length ? ' · ' : ''}${n.charsHere.length ? `${n.charsHere.length}人` : ''}</text>` : ''}
+        <text y="${r + 17}" text-anchor="middle" font-size="13" font-weight="650" fill="${inkCol}"${labelHalo}>${esc(n.name)}</text>
+        ${n.chCount || n.charsHere.length ? `<text y="${r + 31}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${subCol}"${labelHalo}>${n.chCount ? `${n.chCount}章` : ''}${n.chCount && n.charsHere.length ? ' · ' : ''}${n.charsHere.length ? `${n.charsHere.length}人` : ''}</text>` : ''}
       </g>`;
     });
 
@@ -1098,14 +1184,17 @@ const WORLD_STUDIO = (() => {
         </div>
 
         <div class="ws-item-grid">
-          ${activeLinks.map(({ item, tl, holder }) => `
-            <article class="ws-item-card">
+          ${activeLinks.map(({ item, tl, holder }) => {
+            const holderChar = holder?.holderName ? chars.find(c => c.name === holder.holderName) : null;
+            return `<article class="ws-item-card ${_worldHighlightItemId === item.id ? 'is-highlighted' : ''}">
               <div class="ws-ledger-head">
                 <div class="row-wrap" data-i18n-skip>
-                  ${item.portrait ? `<div class="ent-avatar"><img src="${esc(item.portrait)}" alt="${esc(item.name)}"></div>` : ''}
+                  ${item.portrait ? `<div class="ent-avatar"><img src="${esc(item.portrait)}" alt="${esc(item.name)}"></div>` : `<div class="ent-ico item">${ICO.box}</div>`}
                   <div>
                     <b style="font-size:16px">${esc(item.name)}</b>
-                    <div class="small muted">${holder ? `当前归属：${esc(holder.holderName)}` : '当前无固定归属'}</div>
+                    <div class="small muted">${holder ? (holderChar
+                      ? `当前归属：<button type="button" class="codex-link-chip" data-item-holder="${holderChar.id}">${esc(holder.holderName)}</button>`
+                      : `当前归属：${esc(holder.holderName)}`) : '当前无固定归属'}</div>
                   </div>
                 </div>
                 <button type="button" class="btn btn-sm btn-primary" data-item-flow="${item.id}">${ICO.plus}记录流转</button>
@@ -1123,7 +1212,8 @@ const WORLD_STUDIO = (() => {
                 <button type="button" class="btn btn-sm btn-ai" data-item-img="${item.id}">${ICO.spark}生图</button>
                 <button type="button" class="btn btn-sm" data-item-edit="${item.id}">详情</button>
               </div>
-            </article>`).join('')}
+            </article>`;
+          }).join('')}
         </div>
       </div>`;
 
@@ -1131,6 +1221,12 @@ const WORLD_STUDIO = (() => {
       _worldScrubChapter = Number(e.target.value);
       renderItemsStudio(box);
     };
+    $$('[data-item-holder]', box).forEach(b => b.onclick = () => {
+      _worldSelectedCharId = +b.dataset.itemHolder;
+      _worldCharRefUrl = null;
+      _worldTab = 'characters';
+      renderView('world');
+    });
     $$('[data-item-edit]', box).forEach(b => b.onclick = () => {
       const it = items.find(x => x.id === +b.dataset.itemEdit);
       if (it) entityDialog(it);
@@ -1214,19 +1310,39 @@ const WORLD_STUDIO = (() => {
       });
     });
 
+    const focusChar = _worldGraphFocusId ? chars.find(c => c.id === _worldGraphFocusId) : null;
+    const isConnected = id => !focusChar || id === focusChar.id || edges.some(e =>
+      (e.fromN.c.id === focusChar.id && e.toN.c.id === id) || (e.toN.c.id === focusChar.id && e.fromN.c.id === id));
+
     let svg = `<svg id="ws-graph-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" aria-label="人物关系图谱">
       <defs>
         ${nodes.map(n => `<clipPath id="clipChar${n.c.id}"><circle cx="0" cy="0" r="24"/></clipPath>`).join('')}
       </defs>
       <rect width="${W}" height="${H}" fill="var(--paper-hi2)" rx="12"/>`;
-    edges.forEach(e => {
-      const mx = (e.fromN.x + e.toN.x) / 2, my = (e.fromN.y + e.toN.y) / 2;
-      svg += `<line x1="${e.fromN.x.toFixed(1)}" y1="${e.fromN.y.toFixed(1)}" x2="${e.toN.x.toFixed(1)}" y2="${e.toN.y.toFixed(1)}" stroke="${e.color}" stroke-width="2" opacity="0.72"/>`;
-      svg += `<text x="${mx.toFixed(1)}" y="${(my - 4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${e.color}">${esc(e.label)}</text>`;
+    edges.forEach((e, idx) => {
+      const dx = e.toN.x - e.fromN.x, dy = e.toN.y - e.fromN.y;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      // 微弯弧线防止双向边重合
+      const hasReverse = edges.some((o, j) => j !== idx && o.fromN.c.id === e.toN.c.id && o.toN.c.id === e.fromN.c.id);
+      const curveOffset = hasReverse ? 28 : 14;
+      const cxp = (e.fromN.x + e.toN.x) / 2 - (dy / len) * curveOffset;
+      const cyp = (e.fromN.y + e.toN.y) / 2 + (dx / len) * curveOffset;
+      const active = !focusChar || e.fromN.c.id === focusChar.id || e.toN.c.id === focusChar.id;
+      svg += `<path d="M ${e.fromN.x.toFixed(1)} ${e.fromN.y.toFixed(1)} Q ${cxp.toFixed(1)} ${cyp.toFixed(1)} ${e.toN.x.toFixed(1)} ${e.toN.y.toFixed(1)}" fill="none" stroke="${e.color}" stroke-width="${active ? 2.4 : 1.3}" opacity="${active ? 0.85 : 0.16}"/>`;
+      const lx = (0.25 * e.fromN.x + 0.5 * cxp + 0.25 * e.toN.x);
+      const ly = (0.25 * e.fromN.y + 0.5 * cyp + 0.25 * e.toN.y);
+      const pw = Math.max(66, e.label.length * 11 + 18);
+      svg += `<g opacity="${active ? 1 : 0.22}">
+        <rect x="${(lx - pw / 2).toFixed(1)}" y="${(ly - 11).toFixed(1)}" width="${pw}" height="19" rx="9" fill="var(--paper-raised)" stroke="${e.color}" stroke-width="1"/>
+        <text x="${lx.toFixed(1)}" y="${(ly + 2.5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${e.color}">${esc(e.label)}</text>
+      </g>`;
     });
     nodes.forEach(n => {
-      svg += `<g data-gr-char="${n.c.id}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" style="cursor:pointer">
-        <circle r="28" fill="var(--paper-raised)" stroke="var(--jade)" stroke-width="2"/>
+      const dim = !isConnected(n.c.id);
+      const focused = focusChar && focusChar.id === n.c.id;
+      svg += `<g data-gr-char="${n.c.id}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})" style="cursor:pointer" opacity="${dim ? 0.28 : 1}">
+        ${focused ? `<circle r="35" fill="none" stroke="var(--jade)" stroke-width="2" stroke-dasharray="4 3"/>` : ''}
+        <circle r="28" fill="var(--paper-raised)" stroke="${focused ? 'var(--gild)' : 'var(--jade)'}" stroke-width="${focused ? 3 : 2}"/>
         ${n.c.portrait
           ? `<image href="${esc(n.c.portrait)}" x="-24" y="-24" width="48" height="48" clip-path="url(#clipChar${n.c.id})" preserveAspectRatio="xMidYMid slice"/>`
           : `<text y="5" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${esc((n.c.name || '?')[0])}</text>`}
@@ -1235,26 +1351,51 @@ const WORLD_STUDIO = (() => {
     });
     svg += `</svg>`;
 
+    const focusEdges = focusChar
+      ? edges.filter(e => e.fromN.c.id === focusChar.id || e.toN.c.id === focusChar.id)
+      : [];
+
     box.innerHTML = `
       <div class="ws-panel-card">
         <div class="ws-ledger-head">
           <div>
-            <span class="sec-title">人物与势力关系图谱 · 点击节点打开角色专属档案</span>
-            <p class="small muted" style="margin-top:3px">由作者明确定义的关系用实线按阵营色彩绘制，避免混淆人物立场。</p>
+            <span class="sec-title">人物与势力关系图谱 · 点击节点聚焦关系网</span>
+            <p class="small muted" style="margin-top:3px">弧线按阵营与情感色彩分流展示，聚焦单人后可一键进入其专属图鉴。</p>
           </div>
           <div class="row-wrap">
+            ${focusChar ? `<button type="button" class="btn btn-sm" id="ws-gr-clear">显示全图</button>` : ''}
             <button type="button" class="btn btn-primary btn-sm" id="ws-gr-add">${ICO.plus}添加人物关系</button>
             <button type="button" class="btn btn-sm" id="ws-gr-exp">${ICO.dl}导出 SVG</button>
           </div>
         </div>
+        ${focusChar ? `<div class="ws-graph-focus" data-i18n-skip>
+          <div class="row-wrap">
+            <b>${esc(focusChar.name)}</b>
+            <span class="small muted">${esc(focusChar.role || '角色节点')} · ${focusEdges.length} 条关系连线</span>
+            ${focusEdges.map(e => {
+              const peer = e.fromN.c.id === focusChar.id ? e.toN.c.name : e.fromN.c.name;
+              return `<span class="tag tag-line">${esc(peer)} · ${esc(e.label)}</span>`;
+            }).join('')}
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="ws-gr-open-char">进入专属档案</button>
+        </div>` : ''}
         <div id="ws-gr-canvas">${svg}</div>
       </div>`;
 
     $('#ws-gr-exp', box).onclick = () => exportSVG($('#ws-gr-canvas', box), `${S.novel.title}-人物关系图谱.svg`);
-    $$('[data-gr-char]', box).forEach(el => el.onclick = () => {
-      _worldSelectedCharId = +el.dataset.grChar;
+    const clr = $('#ws-gr-clear', box);
+    if (clr) clr.onclick = () => { _worldGraphFocusId = null; renderGraphStudio(box); };
+    const openCharBtn = $('#ws-gr-open-char', box);
+    if (openCharBtn && focusChar) openCharBtn.onclick = () => {
+      _worldSelectedCharId = focusChar.id;
+      _worldCharRefUrl = null;
       _worldTab = 'characters';
       renderView('world');
+    };
+    $$('[data-gr-char]', box).forEach(el => el.onclick = () => {
+      const id = +el.dataset.grChar;
+      _worldGraphFocusId = (_worldGraphFocusId === id) ? null : id;
+      renderGraphStudio(box);
     });
     $('#ws-gr-add', box).onclick = () => {
       openDialog({
@@ -1362,27 +1503,38 @@ const WORLD_STUDIO = (() => {
           ${dipSvg}
         </div>` : ''}
 
-        <div class="ent-grid">
+        <div class="fac-banner-grid">
           ${dist.groups.map(g => {
             const f = g.faction;
-            return `<article class="ent" style="display:grid;gap:10px">
-              <div class="ent-top">
-                ${f.portrait ? `<div class="ent-avatar" data-i18n-skip><img src="${esc(f.portrait)}" alt="${esc(f.name)}"></div>` : `<div class="ent-ico">${ICO.shield}</div>`}
-                <h4 data-i18n-skip>${esc(f.name)}</h4>
-                ${f.role ? `<span class="tag tag-jade" data-i18n-skip>${esc(f.role)}</span>` : ''}
+            const hl = _worldHighlightFactionId === f.id;
+            return `<article class="fac-banner-card ${hl ? 'is-highlighted' : ''}">
+              <div class="fac-banner-hero" data-i18n-skip>
+                ${f.portrait ? `<img src="${esc(f.portrait)}" alt="${esc(f.name)}">` : `<div class="fac-banner-mono">${esc((f.name || '?')[0])}</div>`}
+                <div class="fac-banner-scrim">
+                  <div class="row-wrap">
+                    ${f.role ? `<span class="tag tag-jade">${esc(f.role)}</span>` : ''}
+                    <span class="tag tag-line">${g.members.length} 人 · ${g.locations.length} 据点</span>
+                  </div>
+                  <h4>${esc(f.name)}</h4>
+                </div>
               </div>
-              <p class="ws-user-text" data-i18n-skip>${esc(f.description || '暂无势力描述。')}</p>
-              <div data-i18n-skip>
-                <div class="small muted" style="margin-bottom:4px">旗下成员 (${g.members.length})</div>
-                <div class="row-wrap">${g.members.length ? g.members.map(m => `<button type="button" class="tag tag-gild" data-fac-char="${m.id}">${esc(m.name)}</button>`).join('') : '<span class="small muted">暂未绑定角色</span>'}</div>
-              </div>
-              <div data-i18n-skip>
-                <div class="small muted" style="margin-bottom:4px">掌控据点 (${g.locations.length})</div>
-                <div class="row-wrap">${g.locations.length ? g.locations.map(l => `<button type="button" class="tag tag-line" data-fac-loc="${l.id}">${esc(l.name)}</button>`).join('') : '<span class="small muted">暂未绑定地点</span>'}</div>
-              </div>
-              <div class="ent-foot">
-                <button type="button" class="btn btn-sm btn-ai" data-fac-img="${f.id}">${ICO.spark}纹章/主城图</button>
-                <button type="button" class="btn btn-sm" data-fac-edit="${f.id}">编辑</button>
+              <div class="fac-banner-body">
+                <p class="ws-user-text" data-i18n-skip>${esc(f.description || '暂无势力描述。')}</p>
+                <div data-i18n-skip>
+                  <div class="small muted" style="margin-bottom:6px">核心成员 (${g.members.length})</div>
+                  <div class="row-wrap">${g.members.length ? g.members.map(m => `<button type="button" class="fac-member-chip" data-fac-char="${m.id}">
+                    ${m.portrait ? `<img src="${esc(m.portrait)}" alt="${esc(m.name)}">` : `<span>${esc((m.name || '?')[0])}</span>`}
+                    <span>${esc(m.name)}</span>
+                  </button>`).join('') : '<span class="small muted">暂未绑定角色</span>'}</div>
+                </div>
+                <div data-i18n-skip>
+                  <div class="small muted" style="margin-bottom:6px">掌控据点 (${g.locations.length})</div>
+                  <div class="row-wrap">${g.locations.length ? g.locations.map(l => `<button type="button" class="tag tag-line" data-fac-loc="${l.id}">${ICO.pin} ${esc(l.name)}</button>`).join('') : '<span class="small muted">暂未绑定地点</span>'}</div>
+                </div>
+                <div class="ent-foot">
+                  <button type="button" class="btn btn-sm btn-ai" data-fac-img="${f.id}">${ICO.spark}纹章/主城图</button>
+                  <button type="button" class="btn btn-sm" data-fac-edit="${f.id}">编辑</button>
+                </div>
               </div>
             </article>`;
           }).join('')}

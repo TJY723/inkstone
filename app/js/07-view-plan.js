@@ -66,12 +66,15 @@ VIEWS.outline = {
             <div class="outline" id="ol-list">
               ${S.outline.map((o, i) => {
                 const loc = o.locationId ? S.entities.find(e => e.id === Number(o.locationId)) : null;
+                const txt = `${o.title || ''} ${o.summary || ''}`;
+                const cast = S.entities.filter(e => e.kind === 'character' && e.name && txt.includes(e.name)).slice(0, 4);
                 return `
                 <div class="node ${o.status === 'done' ? 'done' : ''}">
                   <div class="node-num">${i + 1}</div>
                   <div class="node-body">
-                    <h4 data-i18n-skip>${esc(o.title)}${loc ? ` <span class="tag tag-jade" style="font-size:11.5px;margin-left:6px">${ICO.pin} ${esc(loc.name)}</span>` : ''}</h4>
+                    <h4 data-i18n-skip>${esc(o.title)}${loc ? ` <button type="button" class="tag tag-jade" data-ol-loc="${loc.id}" style="font-size:11.5px;margin-left:6px">${ICO.pin} ${esc(loc.name)}</button>` : ''}</h4>
                     <p data-i18n-skip>${esc(o.summary || '')}</p>
+                    ${cast.length ? `<div class="row-wrap" style="margin-top:6px" data-i18n-skip>${cast.map(c => `<button type="button" class="tag tag-line" data-ol-char="${c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
                   </div>
                   <div class="node-status" style="display:flex;gap:6px;align-items:flex-start">
                     <button class="btn btn-sm" data-ol-edit="${o.id}">编辑 / AI 修改</button>
@@ -158,6 +161,8 @@ function bindOutline() {
   if (nextCh) nextCh.onclick = () => outlineToChapters();
   const nextFlow = $('#ol-next-flow');
   if (nextFlow) nextFlow.onclick = () => go('generation');
+  $$('[data-ol-loc]').forEach(b => b.onclick = () => go('world', { tab: 'map', locationId: +b.dataset.olLoc }));
+  $$('[data-ol-char]').forEach(b => b.onclick = () => go('world', { tab: 'characters', entityId: +b.dataset.olChar }));
 
   const cc = $('[data-ol-chapters]');
   if (cc) cc.onclick = () => outlineToChapters();
@@ -559,13 +564,16 @@ function renderPlotTreeBoard(container) {
           ${S.outline.length ? S.outline.map((o, i) => {
             const loc = o.locationId ? locs.find(l => l.id === Number(o.locationId)) : null;
             const forksHere = branches.filter(b => Number(b.forkChapterOrder) === (i + 1));
+            const txt = `${o.title || ''} ${o.summary || ''}`;
+            const cast = S.entities.filter(e => e.kind === 'character' && e.name && txt.includes(e.name)).slice(0, 3);
             return `<div class="pt-node-card ${o.status === 'done' ? 'done' : ''}" data-i18n-skip>
               <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px">
                 <b style="font-size:13.5px">第 ${i + 1} 节 · ${esc(o.title)}</b>
-                ${loc ? `<span class="tag tag-jade">${ICO.pin} ${esc(loc.name)}</span>` : ''}
+                ${loc ? `<button type="button" class="tag tag-jade" data-pt-loc="${loc.id}">${ICO.pin} ${esc(loc.name)}</button>` : ''}
               </div>
               <p class="small muted" style="margin:0 0 8px;line-height:1.55">${esc((o.summary || '').slice(0, 120))}</p>
               <div class="row-wrap">
+                ${cast.map(c => `<button type="button" class="tag tag-line" data-pt-char="${c.id}">${esc(c.name)}</button>`).join('')}
                 <button type="button" class="btn btn-sm btn-ghost" data-pt-fork="${i + 1}">${ICO.branch}从此分岔</button>
                 <button type="button" class="btn btn-sm" data-ol-edit="${o.id}">编辑</button>
                 ${forksHere.length ? `<span class="tag tag-gild">${forksHere.length} 条分支</span>` : ''}
@@ -612,6 +620,8 @@ function renderPlotTreeBoard(container) {
   $('#pt-add-branch', container)?.addEventListener('click', () => openBranch(Math.max(1, S.outline.length)));
   $('#pt-add-branch2', container)?.addEventListener('click', () => openBranch(Math.max(1, S.outline.length)));
   $$('[data-pt-fork]', container).forEach(b => b.onclick = () => openBranch(Number(b.dataset.ptFork) || 1));
+  $$('[data-pt-loc]', container).forEach(b => b.onclick = () => go('world', { tab: 'map', locationId: +b.dataset.ptLoc }));
+  $$('[data-pt-char]', container).forEach(b => b.onclick = () => go('world', { tab: 'characters', entityId: +b.dataset.ptChar }));
   $$('[data-ol-edit]', container).forEach(b => b.onclick = () => editOutlineNode(S.outline.find(o => o.id === Number(b.dataset.olEdit))));
 
   $$('[data-br-add-node]', container).forEach(b => b.onclick = () => {

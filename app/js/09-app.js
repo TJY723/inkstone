@@ -243,6 +243,7 @@ function novelPickerDialog() {
     <div class="imp-foot">
       <button class="btn" id="np-close">关闭</button>
       <button class="btn" id="np-trash">回收站</button>
+      <button class="btn" id="np-demo">${ICO.spark}载入示例世界（冷依依）</button>
       ${S.novel ? '<button class="btn btn-danger" id="np-delete">删除当前作品</button>' : ''}
       <button class="btn" id="np-import">${ICO.up}导入整本小说</button>
       <button class="btn btn-primary" id="np-new">${ICO.plus}新建作品</button>
@@ -262,6 +263,15 @@ function novelPickerDialog() {
   $('#np-new').onclick = () => { closeDialog(); novelDialog(); };
   $('#np-import').onclick = () => { closeDialog(); openImportDialog(); };
   $('#np-trash').onclick = () => novelTrashDialog().catch(e=>toast(e.message,'err'));
+  $('#np-demo')?.addEventListener('click', async () => {
+    closeDialog();
+    if (typeof installDemoWorldZeroTheorem === 'function') {
+      await installDemoWorldZeroTheorem({ select: true });
+      await refreshNovelSwitch();
+      renderView('dash');
+      toast('已载入内置示例世界《冷依依 · 零号定理》', 'ok');
+    }
+  });
   const remove = $('#np-delete');
   if (remove) remove.onclick = () => confirmTrashNovel(S.novel);
 }
@@ -577,8 +587,12 @@ async function boot() {
     try { remembered=Number(localStorage.getItem('yan.activeNovel')); } catch (_) {}
     await selectNovel(S.novels.find(n=>n.id===remembered)?.id || S.novels[0].id);
   } else if (!(await dbAll('novels')).some(n=>n.trashedAt)) {
-    // 首次打开时准备作品，章节由作者选定的开书路径创建。
-    await quickStartNovel({prepareChapter:false});
+    // 首次打开时载入内置高质量示例世界《冷依依 · 零号定理》，零配置即可体验完整能力；如未加载模块则退回零配置开局。
+    if (typeof installDemoWorldZeroTheorem === 'function') {
+      await installDemoWorldZeroTheorem({ select: true });
+    } else {
+      await quickStartNovel({ prepareChapter: false });
+    }
   }
   await refreshNovelSwitch();
   if (typeof agentInit === 'function') await agentInit();

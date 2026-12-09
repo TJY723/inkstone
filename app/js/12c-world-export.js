@@ -364,7 +364,72 @@ function buildWorldDataPackage(novel = {}, allEntities = [], outline = [], chapt
   };
 }
 
-/* ---------- 4. 独立单文件 HTML 角色图鉴页 (buildCharacterSheetHTML) ---------- */
+/* ---------- 4. 资源内联打包辅助（离线可独立浏览） + 单文件 HTML 图鉴 ---------- */
+
+async function _inlineAssetUrl(url, cache = new Map()) {
+  const s = String(url || '').trim();
+  if (!s || s.startsWith('data:') || s.startsWith('blob:') || typeof fetch !== 'function' || typeof FileReader === 'undefined') {
+    return s;
+  }
+  if (cache.has(s)) return cache.get(s);
+  const p = (async () => {
+    try {
+      const res = await fetch(s);
+      if (!res.ok) return s;
+      const blob = await res.blob();
+      return await new Promise(resolve => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : s);
+        fr.onerror = () => resolve(s);
+        fr.readAsDataURL(blob);
+      });
+    } catch (_) {
+      return s;
+    }
+  })();
+  cache.set(s, p);
+  return p;
+}
+
+async function _inlineExportBundle(novel = {}, allEntities = [], chapters = []) {
+  const cache = new Map();
+  const nextNovel = novel ? { ...novel } : {};
+  const rawCover = typeof nextNovel.coverImage === 'string' ? nextNovel.coverImage : nextNovel.coverImage?.dataUrl;
+  if (rawCover) {
+    const inlinedCover = await _inlineAssetUrl(rawCover, cache);
+    nextNovel.coverImage = typeof nextNovel.coverImage === 'string'
+      ? inlinedCover
+      : { ...(nextNovel.coverImage || {}), dataUrl: inlinedCover };
+  }
+  if (nextNovel.worldMap?.backdropImage) {
+    nextNovel.worldMap = {
+      ...nextNovel.worldMap,
+      backdropImage: await _inlineAssetUrl(nextNovel.worldMap.backdropImage, cache)
+    };
+  }
+  const nextEntities = await Promise.all((Array.isArray(allEntities) ? allEntities : []).map(async ent => {
+    const out = { ...ent };
+    if (out.portrait) out.portrait = await _inlineAssetUrl(out.portrait, cache);
+    if (Array.isArray(out.gallery)) {
+      out.gallery = await Promise.all(out.gallery.map(async g => {
+        if (typeof g === 'string') return _inlineAssetUrl(g, cache);
+        if (g && g.url) return { ...g, url: await _inlineAssetUrl(g.url, cache) };
+        return g;
+      }));
+    }
+    return out;
+  }));
+  const nextChapters = await Promise.all((Array.isArray(chapters) ? chapters : []).map(async ch => {
+    const out = { ...ch };
+    if (Array.isArray(out.sceneImages)) {
+      out.sceneImages = await Promise.all(out.sceneImages.map(async img => img?.dataUrl
+        ? { ...img, dataUrl: await _inlineAssetUrl(img.dataUrl, cache) }
+        : img));
+    }
+    return out;
+  }));
+  return { novel: nextNovel, entities: nextEntities, chapters: nextChapters };
+}
 
 function buildCharacterSheetHTML(characterEntity, novel = {}, allEntities = []) {
   if (!characterEntity) throw new Error('请选择角色。');
@@ -423,7 +488,7 @@ ${ledger.length ? `<section class="sec"><h2>时间线状态与持有物轨迹</h
 </main></body></html>`;
 }
 
-/* ---------- 5. 独立单文件交互式 HTML 世界展示站 (buildWorldShowcaseHTML) ---------- */
+/* ---------- 5. 博物馆级独立交互式 HTML 世界展示站 (buildWorldShowcaseHTML) ---------- */
 
 function buildWorldShowcaseHTML(novel = {}, allEntities = [], chapters = [], outline = [], timeline = []) {
   const confirmed = (Array.isArray(allEntities) ? allEntities : [])
@@ -436,97 +501,273 @@ function buildWorldShowcaseHTML(novel = {}, allEntities = [], chapters = [], out
   const rules = confirmed.filter(x => x.kind === 'rule' || x.kind === 'event');
   const sys = typeof normalizeWorldSystem === 'function' ? normalizeWorldSystem(novel?.worldSystem) : null;
   const wmap = typeof normalizeWorldMap === 'function' ? normalizeWorldMap(novel?.worldMap) : { routes: [] };
+  const vs = typeof normalizeVisualStyle === 'function' ? normalizeVisualStyle(novel?.visualStyle) : {};
+  const branches = Array.isArray(novel?.plotBranches) ? novel.plotBranches : [];
   const writtenChs = (Array.isArray(chapters) ? chapters : []).filter(c => String(c.content || '').trim());
+  const coverUrl = typeof novel?.coverImage === 'string' ? novel.coverImage : (novel?.coverImage?.dataUrl || '');
+  const isCoolSciFi = /冷银|冰蓝|科幻|霓虹|夜|银白|mono|silver|ice/i.test(`${vs.artStyle || ''} ${vs.palette || ''} ${vs.colorMood || ''} ${novel?.genre || ''}`);
+  const totalWc = (Array.isArray(chapters) ? chapters : []).reduce((s, c) => s + (c.wordCount || String(c.content || '').length), 0);
 
-  // 生成可交互内置 SVG 舆图
-  const mw = 860, mh = 500;
+  // 舆图坐标点（匹配 900x580 画幅）
+  const mw = 900, mh = 560;
   const mapNodes = locs.map((l, i) => {
     const a = i * Math.PI * (3 - Math.sqrt(5)), r = Math.min(mw, mh) * 0.34 * Math.sqrt((i + 0.6) / Math.max(1, locs.length));
-    return { l, x: l.mapPos?.x || (mw / 2 + Math.cos(a) * r), y: l.mapPos?.y || (mh / 2 + Math.sin(a) * r) };
+    const fac = l.factionId ? factions.find(f => f.id === Number(l.factionId)) : null;
+    return {
+      l, facName: fac?.name || '',
+      x: Math.max(40, Math.min(mw - 40, l.mapPos?.x || (mw / 2 + Math.cos(a) * r))),
+      y: Math.max(40, Math.min(mh - 40, l.mapPos?.y || (mh / 2 + Math.sin(a) * r)))
+    };
   });
-  let mapSvg = `<svg viewBox="0 0 ${mw} ${mh}" style="width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--mapbg)">`;
+
+  let mapSvg = `<svg id="sc-map-svg" viewBox="0 0 ${mw} ${mh}" style="width:100%;height:auto;border-radius:16px;border:1px solid var(--line);background:var(--mapbg)">`;
+  if (wmap.backdropImage) {
+    mapSvg += `<image href="${e(wmap.backdropImage)}" x="0" y="0" width="${mw}" height="${mh}" preserveAspectRatio="xMidYMid slice" opacity="0.88"/>`;
+    mapSvg += `<rect width="${mw}" height="${mh}" fill="rgba(11,15,24,0.22)"/>`;
+  }
+  // 势力版图光晕层（默认隐藏，点击按钮开启）
+  mapSvg += `<g id="sc-ter-layer" style="display:none">`;
+  const terColors = ['var(--accent)', 'var(--gold)', '#6fa3d4', '#c96f5b'];
+  mapNodes.filter(n => n.l.factionId).forEach(n => {
+    const fIdx = Math.max(0, factions.findIndex(f => f.id === Number(n.l.factionId)));
+    const col = terColors[fIdx % terColors.length];
+    mapSvg += `<circle cx="${n.x.toFixed(0)}" cy="${n.y.toFixed(0)}" r="94" fill="${col}" opacity="0.16" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  });
+  mapSvg += `</g>`;
   (wmap.routes || []).forEach(rt => {
     const a = mapNodes.find(n => n.l.id === rt.fromLocationId), b = mapNodes.find(n => n.l.id === rt.toLocationId);
     if (a && b) {
-      mapSvg += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="var(--gold)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      mapSvg += `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" stroke="var(--gold)" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.85"/>`;
       if (rt.label || rt.travelTime) {
-        mapSvg += `<text x="${((a.x + b.x) / 2).toFixed(0)}" y="${((a.y + b.y) / 2 - 6).toFixed(0)}" text-anchor="middle" font-size="11" fill="var(--ink)">${e([rt.label, rt.travelTime].filter(Boolean).join(' · '))}</text>`;
+        mapSvg += `<text x="${((a.x + b.x) / 2).toFixed(0)}" y="${((a.y + b.y) / 2 - 7).toFixed(0)}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#fff" style="paint-order:stroke;stroke:rgba(0,0,0,.65);stroke-width:4px">${e([rt.label, rt.travelTime].filter(Boolean).join(' · '))}</text>`;
       }
     }
   });
+  mapSvg += `<g id="sc-traj-layer"></g>`;
   mapNodes.forEach(n => {
-    mapSvg += `<g transform="translate(${n.x.toFixed(0)},${n.y.toFixed(0)})"><circle r="13" fill="var(--accent)"/><text y="28" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${e(n.l.name)}</text></g>`;
+    mapSvg += `<g class="sc-pin" data-loc-id="${n.l.id}" data-loc-name="${e(n.l.name)}" data-loc-desc="${e(n.l.description || '')}" data-loc-fac="${e(n.facName)}" transform="translate(${n.x.toFixed(0)},${n.y.toFixed(0)})" style="cursor:pointer">
+      <circle r="15" fill="var(--accent)" stroke="#fff" stroke-width="2.2"/>
+      <text y="32" text-anchor="middle" font-size="13" font-weight="650" fill="#fff" style="paint-order:stroke;stroke:rgba(0,0,0,.72);stroke-width:4px">${e(n.l.name)}</text>
+    </g>`;
   });
   mapSvg += `</svg>`;
 
-  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${e(novel?.title || 'Inkstone')} · 交互式世界观设定集</title>
+  // 人物关系网 SVG
+  const gw = 860, gh = 440, gcx = gw / 2, gcy = gh / 2, gR = Math.min(180, 75 + chars.length * 16);
+  const gNodes = chars.map((c, i) => {
+    const a = (i / Math.max(1, chars.length)) * Math.PI * 2 - Math.PI / 2;
+    return { c, x: gcx + Math.cos(a) * gR, y: gcy + Math.sin(a) * gR };
+  });
+  const gEdges = [];
+  chars.forEach(c => {
+    (Array.isArray(c.relationships) ? c.relationships : []).forEach(rel => {
+      const fromN = gNodes.find(n => n.c.id === c.id);
+      const toN = gNodes.find(n => n.c.id === Number(rel.entityId ?? rel.targetEntityId));
+      if (fromN && toN && fromN !== toN) gEdges.push({ fromN, toN, label: rel.relation || '关系' });
+    });
+  });
+  let relSvg = `<svg viewBox="0 0 ${gw} ${gh}" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:var(--bg-2)">
+    <defs>${gNodes.map(n => `<clipPath id="scClip${n.c.id}"><circle cx="0" cy="0" r="24"/></clipPath>`).join('')}</defs>`;
+  gEdges.forEach((ed, idx) => {
+    const dx = ed.toN.x - ed.fromN.x, dy = ed.toN.y - ed.fromN.y, len = Math.max(1, Math.hypot(dx, dy));
+    const rev = gEdges.some((o, j) => j !== idx && o.fromN.c.id === ed.toN.c.id && o.toN.c.id === ed.fromN.c.id);
+    const off = rev ? 26 : 12;
+    const cxp = (ed.fromN.x + ed.toN.x) / 2 - (dy / len) * off, cyp = (ed.fromN.y + ed.toN.y) / 2 + (dx / len) * off;
+    const lx = 0.25 * ed.fromN.x + 0.5 * cxp + 0.25 * ed.toN.x, ly = 0.25 * ed.fromN.y + 0.5 * cyp + 0.25 * ed.toN.y;
+    const pw = Math.max(66, ed.label.length * 11 + 18);
+    relSvg += `<path d="M ${ed.fromN.x.toFixed(1)} ${ed.fromN.y.toFixed(1)} Q ${cxp.toFixed(1)} ${cyp.toFixed(1)} ${ed.toN.x.toFixed(1)} ${ed.toN.y.toFixed(1)}" fill="none" stroke="var(--accent)" stroke-width="2" opacity="0.72"/>`;
+    relSvg += `<rect x="${(lx - pw / 2).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${pw}" height="18" rx="9" fill="var(--card)" stroke="var(--line)"/>`;
+    relSvg += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--accent)">${e(ed.label)}</text>`;
+  });
+  gNodes.forEach(n => {
+    relSvg += `<g transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})"><circle r="27" fill="var(--card)" stroke="var(--accent)" stroke-width="2"/>${
+      n.c.portrait ? `<image href="${e(n.c.portrait)}" x="-24" y="-24" width="48" height="48" clip-path="url(#scClip${n.c.id})" preserveAspectRatio="xMidYMid slice"/>`
+        : `<text y="5" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">${e(String(n.c.name || '?')[0])}</text>`
+    }<text y="43" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">${e(n.c.name)}</text></g>`;
+  });
+  relSvg += `</svg>`;
+
+  // 序列化轨迹与角色精简数据用于前端交互
+  const trajData = chars.map(c => ({
+    id: c.id,
+    name: c.name,
+    pts: (typeof normalizeTimelineLedger === 'function' ? normalizeTimelineLedger(c.timelineLedger) : [])
+      .map(row => mapNodes.find(mn => mn.l.id === Number(row.locationId)))
+      .filter(Boolean)
+      .map(mn => ({ x: Math.round(mn.x), y: Math.round(mn.y), name: mn.l.name }))
+  })).filter(x => x.pts.length > 0);
+
+  return `<!DOCTYPE html><html lang="zh-CN" class="${isCoolSciFi ? 'dark' : ''}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${e(novel?.title || 'Inkstone')} · 数字设定展</title>
 <style>
-:root{--bg:#f6f3ec;--card:#fff;--ink:#1f1e1c;--mute:#6e6961;--line:#e4dfd5;--accent:#345b87;--gold:#9a7432;--mapbg:#faf7f0}
-:root.dark{--bg:#151413;--card:#1e1d1a;--ink:#e4dfd6;--mute:#989186;--line:#2e2c28;--accent:#7ca4d4;--gold:#cfa357;--mapbg:#23201b}
+:root{--bg:#f5f3ee;--bg-2:#ede9e0;--card:rgba(252,251,248,.92);--ink:#22201d;--mute:#6b665e;--line:#e0dad0;--accent:#36638c;--accent-bg:rgba(54,99,140,.11);--gold:#9b7333;--mapbg:#e8e2d5}
+:root.dark{--bg:#0b0e14;--bg-2:#121722;--card:rgba(19,24,35,.88);--ink:#e7ecf4;--mute:#93a0b4;--line:rgba(166,194,230,.16);--accent:#8ab8e6;--accent-bg:rgba(138,184,230,.14);--gold:#c8d6eb;--mapbg:#0d131f}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:"PingFang SC","Microsoft YaHei UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75}
-header{border-bottom:1px solid var(--line);background:var(--card);padding:34px 24px}
-.wrap{max-width:1120px;margin:0 auto}
-.hero{display:grid;grid-template-columns:${(typeof novel?.coverImage === 'string' ? novel.coverImage : novel?.coverImage?.dataUrl) ? '180px ' : ''}minmax(0,1fr);gap:28px;align-items:end}
-.cover{width:180px;aspect-ratio:2/3;border-radius:12px;overflow:hidden;border:1px solid var(--line)}.cover img{width:100%;height:100%;object-fit:cover}
-h1{font-family:serif;font-size:38px;font-weight:500;margin:8px 0}
-.nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px;align-items:center}
-.tab,.btn{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:14px}
+body{font-family:"PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;background:radial-gradient(1200px 600px at 15% -10%,var(--accent-bg),transparent),var(--bg);color:var(--ink);line-height:1.75;min-height:100vh}
+header{border-bottom:1px solid var(--line);background:var(--card);backdrop-filter:blur(16px);padding:38px 24px 26px}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{display:grid;grid-template-columns:${coverUrl ? '210px ' : ''}minmax(0,1fr);gap:34px;align-items:end}
+.cover{width:210px;aspect-ratio:2/3;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 48px rgba(0,0,0,.28);transform:perspective(800px) rotateY(-4deg);transition:transform .24s ease-out}
+.cover:hover{transform:perspective(800px) rotateY(0deg)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+h1{font-family:"Source Han Serif SC","Songti SC",serif;font-size:clamp(30px,4vw,44px);font-weight:500;letter-spacing:.02em;margin:10px 0 8px}
+.metrics{display:flex;gap:22px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px;color:var(--mute)}
+.metrics b{color:var(--ink);font-size:17px;margin-right:4px}
+.nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px;align-items:center}
+.tab,.btn{padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg-2);color:var(--ink);cursor:pointer;font-size:13.5px;transition:background .16s ease-out,border-color .16s ease-out}
+.tab:hover,.btn:hover{border-color:var(--accent)}
 .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.search{margin-left:auto;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:220px}
-main{padding:32px 24px 80px}.panel{display:none;gap:20px}.panel.on{display:grid}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:10px}
-.avatar{width:64px;height:64px;border-radius:50%;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;font-family:serif;font-size:24px}
-.avatar img{width:100%;height:100%;object-fit:cover}
-.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--accent)}
-.ch{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px}.ch h3{font-family:serif;font-size:22px;margin-bottom:12px}
-.ch p{text-indent:2em;margin:10px 0;font-size:16.5px;line-height:1.95}
-@media(max-width:700px){.hero{grid-template-columns:1fr}.search{margin-left:0;width:100%}}
+.search{margin-left:auto;padding:8px 15px;border-radius:999px;border:1px solid var(--line);background:var(--bg-2);color:var(--ink);min-width:220px;font-size:13.5px}
+main{padding:34px 24px 90px}.panel{display:none;gap:24px}.panel.on{display:grid}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;display:grid;gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid var(--line);background:var(--accent-bg);color:var(--accent)}
+.tag.gold{background:transparent;color:var(--gold)}
+.filmstrip{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+.film-btn{flex:0 0 132px;display:grid;gap:6px;padding:8px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-align:left}
+.film-btn.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+.film-art{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:var(--bg-2);display:grid;place-items:center;font-family:serif;font-size:28px}
+.film-art img,.stage-poster img,.ref-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.char-stage{display:none;grid-template-columns:300px minmax(0,1fr);gap:26px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:26px}.char-stage.on{display:grid}
+.stage-poster{aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg-2);display:grid;place-items:center;font-family:serif;font-size:64px}
+.ref-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ref-btn{width:54px;height:68px;border-radius:8px;overflow:hidden;border:2px solid var(--line);cursor:pointer;background:var(--bg-2);padding:0}
+.ref-btn.on{border-color:var(--accent)}
+.kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kv{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg-2)}.kv small{display:block;color:var(--mute);font-size:12px}
+.stat-track{height:7px;border-radius:99px;background:var(--bg-2);overflow:hidden;margin-top:4px}.stat-fill{height:100%;background:var(--accent)}
+.ch-wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start}
+.ch-nav{display:grid;gap:8px}.ch-nav-btn{padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:left;cursor:pointer}.ch-nav-btn.on{border-color:var(--accent);background:var(--accent-bg)}
+.ch{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:30px}.ch.on{display:block}
+.ch h3{font-family:"Source Han Serif SC",serif;font-size:24px;font-weight:500;margin-bottom:14px}
+.ch-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:20px}
+.ch-gallery img{width:100%;max-height:300px;object-fit:cover;border-radius:12px;border:1px solid var(--line)}
+.ch p{text-indent:2em;margin:12px 0;font-size:var(--rfz,17px);line-height:1.95;font-family:"Source Han Serif SC","Songti SC",serif}
+.tl-row{padding:14px 18px;border-left:2px solid var(--accent);background:var(--card);border-radius:0 12px 12px 0;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media(max-width:860px){.hero,.char-stage,.kv-grid,.ch-wrap{grid-template-columns:1fr}.cover{width:150px}.search{margin-left:0;width:100%}}
 </style></head><body>
 <header><div class="wrap">
   <div class="hero">
-    ${(typeof novel?.coverImage === 'string' ? novel.coverImage : novel?.coverImage?.dataUrl) ? `<div class="cover"><img src="${e(typeof novel.coverImage === 'string' ? novel.coverImage : novel.coverImage.dataUrl)}" alt="${e(novel.title)}"></div>` : ''}
+    ${coverUrl ? `<div class="cover"><img src="${e(coverUrl)}" alt="${e(novel?.title)}"></div>` : ''}
     <div>
-      <span class="tag">${e(novel?.genre || '原创世界观')}</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="tag">${e(novel?.genre || '原创世界观')}</span>
+        ${vs.artStyle ? `<span class="tag gold">${e(vs.artStyle)}</span>` : ''}
+        ${vs.palette ? `<span class="tag gold">${e(vs.palette)}</span>` : ''}
+      </div>
       <h1>${e(novel?.title || '未命名世界')}</h1>
-      <p style="color:var(--mute);max-width:720px">${e(novel?.description || '')}</p>
+      <p style="color:var(--mute);max-width:740px">${e(novel?.description || '')}</p>
+      <div class="metrics">
+        <span><b>${chars.length}</b> 角色档案</span>
+        <span><b>${factions.length}</b> 势力阵营</span>
+        <span><b>${locs.length}</b> 城市地标</span>
+        <span><b>${writtenChs.length}</b> 试读章节 (${totalWc} 字)</span>
+      </div>
     </div>
   </div>
   <div class="nav">
     <button class="tab on" data-t="chars">角色图鉴 (${chars.length})</button>
-    <button class="tab" data-t="factions">势力与能力 (${factions.length + (sys?.tiers?.length || 0)})</button>
-    <button class="tab" data-t="map">世界舆图 (${locs.length})</button>
-    <button class="tab" data-t="lore">器物法则 (${items.length + rules.length})</button>
-    ${writtenChs.length ? `<button class="tab" data-t="read">正文试读 (${writtenChs.length})</button>` : ''}
+    <button class="tab" data-t="factions">势力 · 能力 · 关系网 (${factions.length})</button>
+    <button class="tab" data-t="map">城市舆图与轨迹 (${locs.length})</button>
+    <button class="tab" data-t="lore">器物 · 时间轴 · 分支 (${items.length + rules.length + (timeline?.length || 0)})</button>
+    ${writtenChs.length ? `<button class="tab" data-t="read">插画正文试读 (${writtenChs.length})</button>` : ''}
     <input class="search" id="q" placeholder="搜索角色、地点、势力、道具…">
-    <button class="btn" id="themeBtn">日 / 夜</button>
+    <button class="btn" id="themeBtn">日 / 夜视觉切换</button>
   </div>
 </div></header>
 <main class="wrap">
-  <section class="panel on" id="p-chars"><div class="grid">
-    ${chars.map(c => `<article class="card item" data-k="${e((c.name + ' ' + (c.role || '') + ' ' + (c.description || '')).toLowerCase())}">
-      <div style="display:flex;gap:12px;align-items:center">
-        <div class="avatar">${c.portrait ? `<img src="${e(c.portrait)}" alt="${e(c.name)}">` : e(String(c.name || '?')[0])}</div>
-        <div><b style="font-size:18px;font-family:serif">${e(c.name)}</b><div style="font-size:13px;color:var(--mute)">${e([c.role, c.powerRank].filter(Boolean).join(' · '))}</div></div>
-      </div>
-      ${c.appearance ? `<div style="font-size:13.5px;color:var(--gold)">形象：${e(c.appearance)}</div>` : ''}
-      <p style="font-size:14.5px;color:var(--mute)">${e(c.description || '')}</p>
-    </article>`).join('') || '<p>暂无角色。</p>'}
-  </div></section>
+  <section class="panel on" id="p-chars">
+    ${chars.length ? `<div class="filmstrip">${chars.map((c, idx) => `<button type="button" class="film-btn item ${idx === 0 ? 'on' : ''}" data-sc-char="${c.id}" data-k="${e((c.name + ' ' + (c.role || '') + ' ' + (c.description || '')).toLowerCase())}">
+      <div class="film-art">${c.portrait ? `<img src="${e(c.portrait)}" alt="${e(c.name)}">` : e(String(c.name || '?')[0])}</div>
+      <b style="font-size:14px">${e(c.name)}</b>
+      <span style="font-size:11.5px;color:var(--mute)">${e(c.powerRank || c.role || '')}</span>
+    </button>`).join('')}</div>
+    ${chars.map((c, idx) => {
+      const snap = typeof resolveCharacterSnapshotAtChapter === 'function' ? resolveCharacterSnapshotAtChapter(c, null, confirmed) : null;
+      const fac = c.factionId ? factions.find(f => f.id === Number(c.factionId)) : null;
+      const ledger = typeof normalizeTimelineLedger === 'function' ? normalizeTimelineLedger(c.timelineLedger) : [];
+      const refs = [];
+      if (c.portrait) refs.push({ label: '定妆', url: c.portrait });
+      (Array.isArray(c.gallery) ? c.gallery : []).forEach((g, gi) => {
+        const u = typeof g === 'string' ? g : (g?.url || '');
+        if (u && !refs.some(r => r.url === u)) refs.push({ label: g?.label || `图${gi + 1}`, url: u });
+      });
+      return `<article class="char-stage ${idx === 0 ? 'on' : ''}" id="sc-stage-${c.id}">
+        <div>
+          <div class="stage-poster" id="sc-poster-${c.id}">${c.portrait ? `<img src="${e(c.portrait)}" alt="${e(c.name)}">` : e(String(c.name || '?')[0])}</div>
+          ${refs.length > 1 ? `<div class="ref-row">${refs.map((r, ri) => `<button type="button" class="ref-btn ${ri === 0 ? 'on' : ''}" data-sc-ref="${c.id}" data-url="${e(r.url)}" title="${e(r.label)}"><img src="${e(r.url)}" alt="${e(r.label)}"></button>`).join('')}</div>` : ''}
+        </div>
+        <div style="display:grid;gap:14px;align-content:start">
+          <div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+              ${snap?.role ? `<span class="tag">${e(snap.role)}</span>` : ''}
+              ${fac ? `<span class="tag gold">${e(fac.name)}</span>` : ''}
+              ${snap?.powerRank ? `<span class="tag">${e(snap.powerRank)}</span>` : ''}
+            </div>
+            <h2 style="font-family:'Source Han Serif SC',serif;font-size:30px;font-weight:500">${e(c.name)}</h2>
+          </div>
+          <p style="color:var(--mute)">${e(c.description || '')}</p>
+          <div class="kv-grid">
+            <div class="kv"><small>外貌特征</small>${e(snap?.appearance || '—')}</div>
+            <div class="kv"><small>状态与常驻地点</small>${e([snap?.locationName, snap?.status].filter(Boolean).join(' · ') || '—')}</div>
+            <div class="kv"><small>核心能力</small>${e(snap?.abilities?.join('、') || '—')}</div>
+            <div class="kv"><small>持有关键器物</small>${e(snap?.itemsHeld?.map(i => i.name).join('、') || '—')}</div>
+          </div>
+          ${snap?.stats?.length ? `<div class="kv-grid">${snap.stats.map(st => `<div><div style="display:flex;justify-content:space-between;font-size:13px"><b>${e(st.label)}</b><span>${e(st.value)} / ${e(st.max)} ${e(st.unit)}</span></div><div class="stat-track"><div class="stat-fill" style="width:${Math.min(100, Math.round((Number(st.value)||0)/Math.max(1,Number(st.max)||100)*100))}%"></div></div></div>`).join('')}</div>` : ''}
+          ${ledger.length ? `<div style="display:grid;gap:8px"><small style="color:var(--mute)">分时间段履历与持有变化</small>${ledger.map(rw => `<div class="kv"><b>第 ${rw.fromChapter}${rw.toChapter ? '–' + rw.toChapter : '+'} 章${rw.timeLabel ? ' · ' + e(rw.timeLabel) : ''}</b><div style="font-size:13px;color:var(--mute)">${e([rw.locationName, rw.powerRank, rw.unitChange, rw.status].filter(Boolean).join(' | '))}</div></div>`).join('')}</div>` : ''}
+        </div>
+      </article>`;
+    }).join('')}` : '<p>暂无角色。</p>'}
+  </section>
+
   <section class="panel" id="p-factions">
-    ${sys?.tiers?.length ? `<div class="card"><h2 style="font-family:serif">${e(sys.name || '能力与力量体系')}</h2><p style="color:var(--mute)">${e(sys.summary || '')}</p>${sys.tiers.map(t => `<div style="padding:8px 0;border-top:1px solid var(--line)"><b>第 ${t.rank} 阶 · ${e(t.name)}</b> <span class="tag">${e(t.unitScale || '')}</span><div style="color:var(--mute);font-size:14px">${e(t.abilities || '')}</div></div>`).join('')}</div>` : ''}
-    <div class="grid">${factions.map(f => `<article class="card item" data-k="${e((f.name + ' ' + (f.description || '')).toLowerCase())}"><b style="font-size:18px;font-family:serif">${e(f.name)}</b><p style="color:var(--mute)">${e(f.description || '')}</p></article>`).join('')}</div>
+    <div class="grid">${factions.map(f => `<article class="card item" data-k="${e((f.name + ' ' + (f.role || '') + ' ' + (f.description || '')).toLowerCase())}">
+      ${f.portrait ? `<div style="aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:1px solid var(--line)"><img src="${e(f.portrait)}" alt="${e(f.name)}" style="width:100%;height:100%;object-fit:cover"></div>` : ''}
+      <div><span class="tag">${e(f.role || '势力组织')}</span><h3 style="font-family:serif;font-size:20px;margin-top:6px">${e(f.name)}</h3></div>
+      <p style="font-size:14px;color:var(--mute)">${e(f.description || '')}</p>
+    </article>`).join('')}</div>
+    ${sys?.tiers?.length ? `<div class="card"><h2 style="font-family:serif">${e(sys.name || '能力与力量体系')}</h2><p style="color:var(--mute)">${e(sys.summary || '')}</p><div class="grid">${sys.tiers.map(t => `<div class="kv"><b>第 ${t.rank} 阶 · ${e(t.name)}</b> <span class="tag">${e(t.unitScale || '')}</span><div style="font-size:13.5px;margin-top:6px">${e(t.abilities || '')}</div><div style="color:var(--mute);font-size:12.5px;margin-top:4px">${e(t.limit || '')}</div></div>`).join('')}</div></div>` : ''}
+    ${chars.length >= 2 ? `<div class="card"><h2 style="font-family:serif">人物关系网络</h2>${relSvg}</div>` : ''}
   </section>
+
   <section class="panel" id="p-map">
-    <div class="card"><h2 style="font-family:serif">世界舆图</h2>${locs.length ? mapSvg : '<p>暂无地点。</p>'}</div>
-    <div class="grid">${locs.map(l => `<article class="card item" data-k="${e((l.name + ' ' + (l.description || '')).toLowerCase())}"><b style="font-size:17px">${e(l.name)}</b><p style="color:var(--mute)">${e(l.description || '')}</p></article>`).join('')}</div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <h2 style="font-family:serif">交互式城市舆图</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn" id="sc-ter-btn">势力版图投影</button>
+          ${trajData.length ? `<select class="btn" id="sc-traj-sel"><option value="">显示角色行动轨迹…</option>${trajData.map(t => `<option value="${t.id}">${e(t.name)} (${t.pts.length} 站)</option>`).join('')}</select>` : ''}
+        </div>
+      </div>
+      ${locs.length ? mapSvg : '<p>暂无地点。</p>'}
+      <div class="kv" id="sc-loc-info" style="display:none"></div>
+    </div>
+    <div class="grid">${locs.map(l => `<article class="card item" data-k="${e((l.name + ' ' + (l.description || '')).toLowerCase())}"><b style="font-size:17px">${e(l.name)}</b><p style="font-size:14px;color:var(--mute)">${e(l.description || '')}</p></article>`).join('')}</div>
   </section>
-  <section class="panel" id="p-lore"><div class="grid">
-    ${[...items, ...rules].map(x => `<article class="card item" data-k="${e((x.name + ' ' + (x.description || '')).toLowerCase())}"><span class="tag">${e(x.kind)}</span><b style="font-size:17px">${e(x.name)}</b><p style="color:var(--mute)">${e(x.description || '')}</p></article>`).join('') || '<p>暂无条目。</p>'}
-  </div></section>
-  ${writtenChs.length ? `<section class="panel" id="p-read">${writtenChs.slice(0, 10).map(c => `<article class="ch"><h3>${e(c.title)}</h3>${String(c.content || '').split(/\n+/).filter(Boolean).map(p => `<p>${e(p)}</p>`).join('')}</article>`).join('')}</section>` : ''}
+
+  <section class="panel" id="p-lore">
+    <div class="grid">${[...items, ...rules].map(x => `<article class="card item" data-k="${e((x.name + ' ' + (x.description || '')).toLowerCase())}"><span class="tag">${e(x.kind === 'item' ? '关键器物' : (x.kind === 'rule' ? '世界法则' : '历史事件'))}</span><b style="font-size:17px">${e(x.name)}</b><p style="font-size:14px;color:var(--mute)">${e(x.description || '')}</p></article>`).join('')}</div>
+    ${Array.isArray(timeline) && timeline.length ? `<div class="card"><h2 style="font-family:serif">编年时间轴</h2>${timeline.map(t => `<div class="tl-row"><span class="tag">${e(t.time || '时间待定')}</span><b style="margin-left:8px">${e(t.title)}</b><p style="font-size:14px;color:var(--mute);margin-top:4px">${e(t.description || '')}</p></div>`).join('')}</div>` : ''}
+    ${branches.length ? `<div class="card"><h2 style="font-family:serif">平行剧情分支</h2><div class="grid">${branches.map(b => `<div class="kv"><span class="tag gold">第 ${b.forkChapterOrder || 1} 节分岔</span><b style="display:block;margin:6px 0">${e(b.name)}</b><p style="font-size:13.5px;color:var(--mute)">${e(b.premise || '')}</p></div>`).join('')}</div></div>` : ''}
+  </section>
+
+  ${writtenChs.length ? `<section class="panel" id="p-read">
+    <div class="ch-wrap">
+      <div class="ch-nav">
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <button type="button" class="btn" id="sc-font-dn">A-</button>
+          <button type="button" class="btn" id="sc-font-up">A+</button>
+        </div>
+        ${writtenChs.map((c, idx) => `<button type="button" class="ch-nav-btn ${idx === 0 ? 'on' : ''}" data-sc-ch="${idx}">${e(c.title || `第 ${idx + 1} 章`)}</button>`).join('')}
+      </div>
+      <div>
+        ${writtenChs.map((c, idx) => `<article class="ch ${idx === 0 ? 'on' : ''}" id="sc-ch-${idx}">
+          <h3>${e(c.title)}</h3>
+          ${Array.isArray(c.sceneImages) && c.sceneImages.length ? `<div class="ch-gallery">${c.sceneImages.map(im => `<img src="${e(im.dataUrl)}" alt="${e(im.caption || c.title)}">`).join('')}</div>` : ''}
+          ${String(c.content || '').split(/\n+/).filter(Boolean).map(p => `<p>${e(p)}</p>`).join('')}
+        </article>`).join('')}
+      </div>
+    </div>
+  </section>` : ''}
 </main>
 <script>
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
@@ -538,18 +779,69 @@ document.getElementById('q').oninput=ev=>{
   const q=ev.target.value.trim().toLowerCase();
   document.querySelectorAll('.item').forEach(el=>el.style.display=!q||el.dataset.k.includes(q)?'':'none');
 };
+document.querySelectorAll('[data-sc-char]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.scChar;
+  document.querySelectorAll('[data-sc-char]').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.char-stage').forEach(s=>s.classList.toggle('on',s.id==='sc-stage-'+id));
+});
+document.querySelectorAll('[data-sc-ref]').forEach(b=>b.onclick=()=>{
+  const id=b.dataset.scRef,url=b.dataset.url;
+  const p=document.getElementById('sc-poster-'+id);
+  if(p)p.innerHTML='<img src="'+url.replace(/"/g,'&quot;')+'" alt="">';
+  document.querySelectorAll('[data-sc-ref="'+id+'"]').forEach(x=>x.classList.toggle('on',x===b));
+});
+const terBtn=document.getElementById('sc-ter-btn'),terLayer=document.getElementById('sc-ter-layer');
+if(terBtn&&terLayer)terBtn.onclick=()=>{
+  const show=terLayer.style.display==='none';
+  terLayer.style.display=show?'inline':'none';
+  terBtn.classList.toggle('on',show);
+};
+const trajData=${JSON.stringify(trajData).replace(/</g, '\\u003c')};
+const trajSel=document.getElementById('sc-traj-sel'),trajLayer=document.getElementById('sc-traj-layer');
+if(trajSel&&trajLayer)trajSel.onchange=()=>{
+  trajLayer.innerHTML='';
+  const t=trajData.find(x=>String(x.id)===trajSel.value);
+  if(!t||!t.pts.length)return;
+  if(t.pts.length>1){
+    const pl=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+    pl.setAttribute('points',t.pts.map(p=>p.x+','+p.y).join(' '));
+    pl.setAttribute('fill','none');pl.setAttribute('stroke','#8ab8e6');pl.setAttribute('stroke-width','3.5');pl.setAttribute('stroke-dasharray','7 4');
+    trajLayer.appendChild(pl);
+  }
+  t.pts.forEach((p,idx)=>{
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r','7');c.setAttribute('fill','#fff');c.setAttribute('stroke','#8ab8e6');c.setAttribute('stroke-width','2.5');
+    trajLayer.appendChild(c);
+  });
+};
+const locInfo=document.getElementById('sc-loc-info');
+document.querySelectorAll('.sc-pin').forEach(p=>p.onclick=()=>{
+  if(!locInfo)return;
+  locInfo.style.display='block';
+  locInfo.innerHTML='<b>'+p.dataset.locName+'</b>'+(p.dataset.locFac?' <span class="tag">'+p.dataset.locFac+'</span>':'')+'<div style="color:var(--mute);font-size:13.5px;margin-top:4px">'+(p.dataset.locDesc||'暂无地点详情')+'</div>';
+});
+document.querySelectorAll('[data-sc-ch]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-sc-ch]').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.ch').forEach(c=>c.classList.toggle('on',c.id==='sc-ch-'+b.dataset.scCh));
+});
+let rfz=17;
+document.getElementById('sc-font-dn')?.addEventListener('click',()=>{rfz=Math.max(14,rfz-1);document.documentElement.style.setProperty('--rfz',rfz+'px');});
+document.getElementById('sc-font-up')?.addEventListener('click',()=>{rfz=Math.min(22,rfz+1);document.documentElement.style.setProperty('--rfz',rfz+'px');});
 </script></body></html>`;
 }
 
-function exportWorldShowcaseSite(novel = S.novel, entities = S.entities, chapters = S.chapters, outline = S.outline, timeline = S.timeline) {
-  const html = buildWorldShowcaseHTML(novel, entities, chapters, outline, timeline);
+async function exportWorldShowcaseSite(novel = S.novel, entities = S.entities, chapters = S.chapters, outline = S.outline, timeline = S.timeline) {
+  const bundled = await _inlineExportBundle(novel, entities, chapters);
+  const html = buildWorldShowcaseHTML(bundled.novel, bundled.entities, bundled.chapters, outline, timeline);
   downloadText(html, `${safeName(novel?.title)}-世界展示站.html`, 'text/html');
   toast('已导出独立交互式世界观展示站 (HTML)', 'ok');
   return html;
 }
 
-function exportCharacterSheetFile(characterEntity, novel = S.novel, entities = S.entities) {
-  const html = buildCharacterSheetHTML(characterEntity, novel, entities);
+async function exportCharacterSheetFile(characterEntity, novel = S.novel, entities = S.entities) {
+  const bundled = await _inlineExportBundle(novel, [characterEntity, ...(Array.isArray(entities) ? entities : [])], []);
+  const target = bundled.entities[0] || characterEntity;
+  const html = buildCharacterSheetHTML(target, bundled.novel, bundled.entities.slice(1));
   downloadText(html, `${safeName(characterEntity?.name)}-角色图鉴.html`, 'text/html');
   toast(`已导出「${characterEntity.name}」独立角色图鉴页 (HTML)`, 'ok');
   return html;

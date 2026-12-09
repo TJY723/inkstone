@@ -15,10 +15,14 @@ const KINDS = [
 let _worldFilter = 'all';
 let _worldQuery  = '';
 let _worldTab    = 'cards'; // cards | characters | factions | abilities | map | items | graph
-let _worldSelectedCharId = null;
-let _worldSelectedLocId  = null;
-let _worldScrubChapter   = null; // null = 最新综合状态
-let _worldMapStyle       = null;
+let _worldSelectedCharId    = null;
+let _worldSelectedLocId     = null;
+let _worldHighlightFactionId = null;
+let _worldHighlightItemId   = null;
+let _worldCharRefUrl        = null;
+let _worldGraphFocusId      = null;
+let _worldScrubChapter      = null; // null = 最新综合状态
+let _worldMapStyle          = null;
 
 VIEWS.world = {
   title: '世界观',
@@ -28,10 +32,18 @@ VIEWS.world = {
     if (opt.tab && ['cards', 'characters', 'factions', 'abilities', 'map', 'items', 'graph'].includes(opt.tab)) {
       _worldTab = opt.tab;
     }
+    if (opt.locationId != null) _worldSelectedLocId = Number(opt.locationId);
+    if (opt.factionId != null)  _worldHighlightFactionId = Number(opt.factionId);
+    if (opt.itemId != null)     _worldHighlightItemId = Number(opt.itemId);
     if (opt.entityId != null) {
       const target = S.entities.find(e => e.id === Number(opt.entityId));
-      if (target?.kind === 'character') _worldSelectedCharId = target.id;
+      if (target?.kind === 'character') {
+        if (_worldSelectedCharId !== target.id) _worldCharRefUrl = null;
+        _worldSelectedCharId = target.id;
+      }
       if (target?.kind === 'location') _worldSelectedLocId = target.id;
+      if (target?.kind === 'faction')  _worldHighlightFactionId = target.id;
+      if (target?.kind === 'item')     _worldHighlightItemId = target.id;
     }
 
     if (!S.novel) {
@@ -202,44 +214,119 @@ function renderEntities() {
     return;
   }
 
-  grid.innerHTML = `<div class="ent-grid">
+  grid.innerHTML = `<div class="cur-grid">
     ${list.map(e => {
       const meta = KINDS.find(x => x.k === e.kind) || KINDS[0];
       const unconfirmed = typeof isUnconfirmedEntity === 'function' && isUnconfirmedEntity(e);
-      const avatar = e.portrait
-        ? `<div class="ent-avatar" data-i18n-skip><img src="${esc(e.portrait)}" alt="${esc(e.name)}"></div>`
-        : `<div class="ent-ico ${e.kind}">${meta.ico}</div>`;
-      let extraMeta = '';
-      if (e.kind === 'character' && (e.role || e.currentStatus || e.powerRank)) {
-        extraMeta = `<div class="ent-meta-pills" data-i18n-skip>
-          ${e.role ? `<span class="tag tag-line">${esc(e.role)}</span>` : ''}
-          ${e.powerRank ? `<span class="tag tag-jade">${esc(e.powerRank)}</span>` : ''}
-          ${e.currentStatus ? `<span class="tag tag-gild">${esc(e.currentStatus)}</span>` : ''}
-        </div>`;
-      } else if (e.kind === 'location') {
+      const badgeHtml = unconfirmed
+        ? `<span class="tag tag-gild" data-cand-badge="${e.id}">AI · 待确认</span>`
+        : (e.aiMade ? '<span class="tag tag-gild">AI</span>' : '');
+      const footHtml = `<div class="ent-foot">
+        ${unconfirmed ? `<button class="btn btn-sm" data-confirm-ent="${e.id}">确认</button>` : ''}
+        ${e.kind === 'character' ? `<button class="btn btn-sm btn-primary" data-dossier-ent="${e.id}">专属档案</button>` : ''}
+        ${e.kind === 'location' ? `<button class="btn btn-sm btn-primary" data-jump-loc-map="${e.id}">舆图定位</button>` : ''}
+        ${e.kind === 'faction' ? `<button class="btn btn-sm btn-primary" data-jump-fac="${e.id}">势力格局</button>` : ''}
+        ${e.kind === 'item' ? `<button class="btn btn-sm btn-primary" data-jump-item="${e.id}">器物流转</button>` : ''}
+        <button class="btn btn-sm" data-view-ent="${e.id}">详情</button>
+        <button class="btn btn-sm btn-ai" data-ai-ent="${e.id}">${ICO.spark}扩写</button>
+        <button class="btn btn-sm btn-ghost" data-del-ent="${e.id}">删除</button>
+      </div>`;
+
+      if (e.kind === 'character') {
+        const fac = e.factionId ? S.entities.find(x => x.id === Number(e.factionId)) : null;
+        return `<article class="ent cur-card cur-char-card ${e.aiMade ? 'ai-made' : ''}">
+          <div class="cur-char-media" data-dossier-ent="${e.id}" data-i18n-skip>
+            ${e.portrait
+              ? `<img src="${esc(e.portrait)}" alt="${esc(e.name)}">`
+              : `<div class="cur-char-mono">${esc((e.name || '?')[0])}</div>`}
+            <div class="cur-char-scrim">
+              <div class="row-wrap">
+                ${e.powerRank ? `<span class="tag tag-gild">${esc(e.powerRank)}</span>` : ''}
+                ${fac ? `<span class="tag tag-jade">${esc(fac.name)}</span>` : ''}
+                ${badgeHtml}
+              </div>
+              <h4>${esc(e.name)}</h4>
+              ${e.role ? `<div class="cur-sub">${esc(e.role)}</div>` : ''}
+            </div>
+          </div>
+          <div class="cur-body">
+            ${e.currentStatus ? `<div class="ent-meta-pills" data-i18n-skip><span class="tag tag-line">${esc(e.currentStatus)}</span></div>` : ''}
+            <p data-i18n-skip>${esc(e.description || '（暂无人物简介）')}</p>
+            ${footHtml}
+          </div>
+        </article>`;
+      }
+
+      if (e.kind === 'location') {
         const chCnt = S.chapters.filter(c => Number(c.locationId) === e.id).length;
-        if (chCnt) extraMeta = `<div class="ent-meta-pills"><span class="tag tag-jade">关联 ${chCnt} 章</span></div>`;
-      } else if (e.kind === 'item' && typeof resolveItemOwnershipTimeline === 'function') {
+        const fac = e.factionId ? S.entities.find(x => x.id === Number(e.factionId)) : null;
+        const bannerSrc = e.portrait || S.novel?.worldMap?.backdropImage || '';
+        return `<article class="ent cur-card cur-loc-card ${e.aiMade ? 'ai-made' : ''}">
+          <div class="cur-loc-banner" data-jump-loc-map="${e.id}" data-i18n-skip>
+            ${bannerSrc ? `<img src="${esc(bannerSrc)}" alt="${esc(e.name)}">` : `<div class="cur-loc-topo"></div>`}
+            <div class="cur-loc-badge">
+              <span class="tag tag-jade">${ICO.pin} 地点坐标</span>
+              ${chCnt ? `<span class="tag tag-line">关联 ${chCnt} 章</span>` : ''}
+              ${fac ? `<span class="tag tag-gild">${esc(fac.name)}</span>` : ''}
+              ${badgeHtml}
+            </div>
+          </div>
+          <div class="cur-body">
+            <h4 data-i18n-skip>${esc(e.name)}</h4>
+            <p data-i18n-skip>${esc(e.description || '（暂无地理风貌描述）')}</p>
+            ${footHtml}
+          </div>
+        </article>`;
+      }
+
+      if (e.kind === 'faction') {
+        const members = S.entities.filter(c => c.kind === 'character' && Number(c.factionId) === e.id);
+        const locs = S.entities.filter(l => l.kind === 'location' && Number(l.factionId) === e.id);
+        return `<article class="ent cur-card cur-fac-card ${e.aiMade ? 'ai-made' : ''}">
+          <div class="cur-fac-crest" data-i18n-skip>
+            <div class="cur-fac-emblem">
+              ${e.portrait ? `<img src="${esc(e.portrait)}" alt="${esc(e.name)}">` : meta.ico}
+            </div>
+            <div style="min-width:0;flex:1">
+              <div class="row-wrap" style="margin-bottom:4px">
+                <span class="tag tag-jade">势力组织</span>
+                ${e.role ? `<span class="tag tag-line">${esc(e.role)}</span>` : ''}
+                ${badgeHtml}
+              </div>
+              <h4>${esc(e.name)}</h4>
+            </div>
+          </div>
+          <div class="cur-body">
+            <div class="cur-fac-metrics">
+              <span>${ICO.user} 成员 <b>${members.length}</b></span>
+              <span>${ICO.pin} 据点 <b>${locs.length}</b></span>
+            </div>
+            <p data-i18n-skip>${esc(e.description || '（暂无势力纲领描述）')}</p>
+            ${footHtml}
+          </div>
+        </article>`;
+      }
+
+      // 物品 / 规则 / 事件 -> 档案铭牌卡片（各具色带区分）
+      let extraMeta = '';
+      if (e.kind === 'item' && typeof resolveItemOwnershipTimeline === 'function') {
         const tl = resolveItemOwnershipTimeline(e, S.entities);
         const cur = tl?.currentHolder(S.chapters.length || 1);
-        if (cur) extraMeta = `<div class="ent-meta-pills" data-i18n-skip><span class="tag tag-line">${esc(cur.holderName)}</span></div>`;
+        if (cur) extraMeta = `<div class="ent-meta-pills" data-i18n-skip><span class="tag tag-jade">当前持有：${esc(cur.holderName)}</span></div>`;
       }
-      return `<div class="ent ${e.aiMade ? 'ai-made' : ''}">
+      return `<article class="ent cur-card cur-tablet-card cur-kind-${e.kind} ${e.aiMade ? 'ai-made' : ''}">
         <div class="ent-top">
-          ${avatar}
-          <h4>${esc(e.name)}</h4>
-          ${unconfirmed ? `<span class="tag tag-gild" data-cand-badge="${e.id}">AI · 待确认</span>` : (e.aiMade ? '<span class="tag tag-gild">AI</span>' : '')}
+          ${e.portrait ? `<div class="ent-avatar" data-i18n-skip><img src="${esc(e.portrait)}" alt="${esc(e.name)}"></div>` : `<div class="ent-ico ${e.kind}">${meta.ico}</div>`}
+          <div style="min-width:0;flex:1">
+            <div class="small muted">${esc(meta.label)}</div>
+            <h4 data-i18n-skip>${esc(e.name)}</h4>
+          </div>
+          ${badgeHtml}
         </div>
         ${extraMeta}
-        <p>${esc(e.description || '（暂无描述）')}</p>
-        <div class="ent-foot">
-          ${unconfirmed ? `<button class="btn btn-sm" data-confirm-ent="${e.id}">确认</button>` : ''}
-          ${e.kind === 'character' ? `<button class="btn btn-sm btn-primary" data-dossier-ent="${e.id}">专属档案</button>` : ''}
-          <button class="btn btn-sm" data-view-ent="${e.id}">详情</button>
-          <button class="btn btn-sm btn-ai" data-ai-ent="${e.id}">${ICO.spark}扩写</button>
-          <button class="btn btn-sm btn-ghost" data-del-ent="${e.id}">删除</button>
-        </div>
-      </div>`;
+        <p data-i18n-skip>${esc(e.description || '（暂无描述）')}</p>
+        ${footHtml}
+      </article>`;
     }).join('')}
   </div>`;
   bindEntityCards();
@@ -289,8 +376,28 @@ function bindEntityCards() {
   });
 
   $$('[data-dossier-ent]').forEach(b => b.onclick = () => {
-    _worldSelectedCharId = +b.dataset.dossierEnt;
+    const id = +b.dataset.dossierEnt;
+    if (_worldSelectedCharId !== id) _worldCharRefUrl = null;
+    _worldSelectedCharId = id;
     _worldTab = 'characters';
+    renderView('world');
+  });
+
+  $$('[data-jump-loc-map]').forEach(b => b.onclick = () => {
+    _worldSelectedLocId = +b.dataset.jumpLocMap;
+    _worldTab = 'map';
+    renderView('world');
+  });
+
+  $$('[data-jump-fac]').forEach(b => b.onclick = () => {
+    _worldHighlightFactionId = +b.dataset.jumpFac;
+    _worldTab = 'factions';
+    renderView('world');
+  });
+
+  $$('[data-jump-item]').forEach(b => b.onclick = () => {
+    _worldHighlightItemId = +b.dataset.jumpItem;
+    _worldTab = 'items';
     renderView('world');
   });
 
