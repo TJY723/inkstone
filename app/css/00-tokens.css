@@ -144,6 +144,15 @@
   --rel-kin: #345b87;
   --rel-rival: #a84f3a;
   --rel-love: #9e4234;
+
+  /* ---------- 3.1 杂志展台 & 全屏画布悬浮 HUD ---------- */
+  --plinth-bg:    #ebe6dc;
+  --book-spine:   rgba(31,30,28,.14);
+  --stage-scrim:  linear-gradient(180deg, transparent 35%, rgba(20,18,16,.84) 100%);
+  --stage-ink:    #faf7f0;
+  --stage-mute:   rgba(250,247,240,.76);
+  --glass-hud:    rgba(252,251,248,.88);
+  --glass-border: rgba(31,30,28,.12);
 }
 
 /* ============================================================
@@ -236,4 +245,13 @@
   --rel-kin: #95b8e2;
   --rel-rival: #d98772;
   --rel-love: #c66858;
+
+  /* ---------- 3.1 杂志展台 & 全屏画布悬浮 HUD（夜间） ---------- */
+  --plinth-bg:    #201e1b;
+  --book-spine:   rgba(0,0,0,.45);
+  --stage-scrim:  linear-gradient(180deg, transparent 30%, rgba(12,11,10,.9) 100%);
+  --stage-ink:    #f0ebe2;
+  --stage-mute:   rgba(240,235,226,.72);
+  --glass-hud:    rgba(28,27,25,.88);
+  --glass-border: rgba(255,248,235,.12);
 }

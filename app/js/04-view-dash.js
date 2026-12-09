@@ -22,136 +22,172 @@ VIEWS.dash = {
     const hasOutline = outlineAll.length > 0 || !!String(novel.generation?.outline || '').trim();
     const hasProse = stats.wc > 0 || S.chapters.some(ch => ch.content?.trim());
     const starting = !hasProse && !hasOutline;
-    const outline = outlineAll.slice(0,4);
-    const characters = confirmedEnts.filter(e=>e.kind==='character').slice(0,4);
+    const characters = confirmedEnts.filter(e => e.kind === 'character');
+    const factions = confirmedEnts.filter(e => e.kind === 'faction');
+    const locations = confirmedEnts.filter(e => e.kind === 'location');
+    const items = confirmedEnts.filter(e => e.kind === 'item');
     const vs = typeof normalizeVisualStyle === 'function' ? normalizeVisualStyle(novel.visualStyle) : {};
-    const sparkModes = [
-      { id: 'sentence',     title: '从一句话开始',     desc: '写一句脑海里的画面或冲突，渐进推出世界', ico: ICO.spark },
-      { id: 'character',    title: '从一个角色开始',   desc: '先捏一位主角，由ta生长出宿敌与舞台',   ico: ICO.user },
-      { id: 'relationship', title: '从一段关系开始',   desc: '宿敌、师徒或暗恋，用张力撑起故事线',   ico: ICO.flow },
-      { id: 'worldrule',    title: '从一个法则开始',   desc: '定一条奇特规则或能力代价，推演世界格局', ico: ICO.scale }
-    ];
-    const nextStep = !hasWorld ? 'world' : !hasOutline ? 'outline' : !hasProse ? 'write' : 'review';
     const coverSrc = typeof novel.coverImage === 'string' ? novel.coverImage : (novel.coverImage?.dataUrl || '');
-    const roadmap = [
-      { key: 'world',   num: '01', title: '世界观图鉴',     done: hasWorld,   meta: confirmedEnts.length ? `已收录 ${confirmedEnts.length} 个对象` : '角色、势力、舆图与法则' },
-      { key: 'outline', num: '02', title: '大纲与剧情树',   done: hasOutline, meta: outlineAll.length ? `${outlineAll.length} 节主线 · 支持平行分支` : '规划节拍或探索分支' },
-      { key: 'write',   num: '03', title: '图文共创写作',   done: hasProse,   meta: hasProse ? `${S.chapters.length} 章 · ${fmtNum(stats.wc)} 字` : '随时切入任意章节创作' },
-      { key: 'review',  num: '04', title: '审校与发布展示', done: S.chapters.length > 0 && done === S.chapters.length, meta: '一致性校验 · 导出展示站/卡' }
+    const sparkModes = [
+      { id: 'sentence',     num: '01', title: '从一句话开始',     desc: '写一句脑海里的画面或冲突，渐进推出世界' },
+      { id: 'character',    num: '02', title: '从一个角色开始',   desc: '先捏一位主角，由ta生长出宿敌与舞台' },
+      { id: 'relationship', num: '03', title: '从一段关系开始',   desc: '宿敌、师徒或暗恋，用张力撑起故事线' },
+      { id: 'worldrule',    num: '04', title: '从一个法则开始',   desc: '定一条奇特规则或能力代价，推演世界格局' }
     ];
-    box.innerHTML = `<div class="wrap dash-workspace">
-      <section class="dash-mag-hero">
-        <div class="dash-cover-col">
-          <button type="button" class="dash-cover-frame" id="d-cover-btn" title="生成或上传作品封面">
+
+    // 实时微缩世界舆图预览 SVG
+    const wmap = typeof normalizeWorldMap === 'function' ? normalizeWorldMap(novel.worldMap) : { routes: [] };
+    const mw = 440, mh = 220;
+    const mNodes = locations.slice(0, 12).map((l, i) => {
+      const a = i * Math.PI * (3 - Math.sqrt(5)), r = Math.min(mw, mh) * 0.34 * Math.sqrt((i + 0.5) / Math.max(1, locations.length));
+      return {
+        id: l.id, name: l.name,
+        x: l.mapPos?.x ? Math.max(36, Math.min(mw - 36, l.mapPos.x / 900 * mw)) : (mw / 2 + Math.cos(a) * r),
+        y: l.mapPos?.y ? Math.max(28, Math.min(mh - 34, l.mapPos.y / 580 * mh)) : (mh / 2 + Math.sin(a) * r)
+      };
+    });
+    let miniMapSvg = `<svg viewBox="0 0 ${mw} ${mh}" aria-label="世界舆图缩略预览"><rect width="${mw}" height="${mh}" fill="var(--map-parchment-a)" rx="10"/>`;
+    (wmap.routes || []).forEach(rt => {
+      const a = mNodes.find(n => n.id === rt.fromLocationId), b = mNodes.find(n => n.id === rt.toLocationId);
+      if (a && b) miniMapSvg += `<line x1="${a.x.toFixed(0)}" y1="${a.y.toFixed(0)}" x2="${b.x.toFixed(0)}" y2="${b.y.toFixed(0)}" stroke="var(--map-parchment-border)" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.75"/>`;
+    });
+    mNodes.forEach(n => {
+      miniMapSvg += `<g transform="translate(${n.x.toFixed(0)},${n.y.toFixed(0)})"><circle r="6" fill="var(--jade)" stroke="var(--paper-raised)" stroke-width="1.8"/><text y="18" text-anchor="middle" font-size="11" font-weight="550" fill="var(--ink)">${esc(n.name.slice(0, 8))}</text></g>`;
+    });
+    miniMapSvg += `</svg>`;
+
+    box.innerHTML = `<div class="mag-page">
+      <!-- 第一幕：数字杂志封面跨页（左文雅编排 + 右立体书封雕塑台） -->
+      <section class="mag-spread">
+        <div class="mag-editorial">
+          <div class="mag-meta-row">
+            <span class="tag tag-jade" data-i18n-skip>${esc(novel.genre || '未分类')}</span>
+            ${vs.artStyle ? `<span class="tag tag-gild" data-i18n-skip>${esc(vs.artStyle)}</span>` : ''}
+            <span class="small muted tnum">${done} / ${S.chapters.length} 章定稿</span>
+          </div>
+          <h1 data-i18n-skip>${esc(novel.title)}</h1>
+          <p class="mag-premise" data-i18n-skip>${esc(novel.description || novel.premise || novel.generation?.seed || '把脑海里的世界，变成看得见的作品。从下面任一个灵感火花开始渐进搭建。')}</p>
+          <div class="mag-acts">
+            ${starting
+              ? `<button class="btn btn-primary btn-lg" id="d-start-idea">${ICO.spark}开始词条拼装</button>
+                 <button class="btn btn-lg" data-dash-view="world">${ICO.world}打开世界图鉴</button>`
+              : `<button class="btn btn-primary btn-lg" id="d-continue">${ICO.edit}${hasProse ? '继续创作' : (current ? '去写正文' : '按大纲建章节')}</button>
+                 <button class="btn btn-lg" data-dash-view="world">${ICO.world}世界观图鉴</button>`}
+            <button class="btn btn-lg btn-ghost" id="d-visual-style">${ICO.palette}视觉风格圣经</button>
+            <button class="btn btn-lg btn-ghost" id="d-export">${ICO.globe}导出展示站</button>
+          </div>
+          <dl class="mag-colophon">
+            <div><dt>已创作字数</dt><dd class="tnum">${fmtNum(stats.wc)}</dd></div>
+            <div><dt>已确立对象</dt><dd class="tnum">${confirmedEnts.length}</dd></div>
+            <div><dt>势力阵营</dt><dd class="tnum">${factions.length}</dd></div>
+            <div><dt>故事大纲</dt><dd class="tnum">${outlineAll.length} 节</dd></div>
+          </dl>
+        </div>
+
+        <div class="mag-plinth">
+          <button type="button" class="mag-book-obj" id="d-cover-btn" title="生成或上传作品封面">
             ${coverSrc
               ? `<img src="${esc(coverSrc)}" alt="${esc(novel.title)}">`
-              : `<div class="dash-cover-placeholder" data-i18n-skip>
+              : `<div class="mag-book-placeholder" data-i18n-skip>
                   <span>${esc(novel.genre || 'INKSTONE')}</span>
                   <b>${esc(shortTitle(novel.title, 10))}</b>
-                  <small>点击生成封面</small>
+                  <small>点击生成或上传封面</small>
                 </div>`}
           </button>
         </div>
-        <div class="dash-hero-main">
-          <div class="dash-hero-meta">
-            <span class="tag tag-jade" data-i18n-skip>${esc(novel.genre||'未分类')}</span>
-            <span class="tag tag-line">${fmtNum(stats.wc)} 字 · ${done} / ${S.chapters.length} 章定稿</span>
-            ${vs.artStyle ? `<span class="tag tag-gild" data-i18n-skip>${esc(vs.artStyle)}</span>` : ''}
-          </div>
-          <h1 data-i18n-skip>${esc(novel.title)}</h1>
-          <p data-i18n-skip>${esc(novel.description||novel.premise||novel.generation?.seed||'把脑海里的世界，变成看得见的作品。从下面任一个灵感火花开始渐进搭建。')}</p>
-          <div class="dash-hero-acts" style="justify-content:flex-start;margin-top:8px">
-            ${starting
-              ? `<button class="btn btn-primary" id="d-start-idea">${ICO.spark}一键灵感工坊</button>
-                 <button class="btn" data-dash-view="world">${ICO.world}打开世界图鉴</button>`
-              : `<button class="btn btn-primary" id="d-continue">${ICO.edit}${hasProse ? '继续创作' : (current ? '去写正文' : '按大纲建章节')}</button>
-                 <button class="btn" data-dash-view="quick">${ICO.spark}词条灵感工坊</button>`}
-            <button class="btn" id="d-visual-style">${ICO.palette}视觉风格圣经</button>
-            <button class="btn" id="d-export">${ICO.globe}导出与展示站</button>
-          </div>
-        </div>
       </section>
 
-      <section aria-label="灵感启程">
-        <div class="sec-head" style="margin-bottom:10px">
-          <h2 class="sec-title">从任意一个灵感开始，渐进搭建世界（不用先填满表格）</h2>
-          <button class="btn btn-sm btn-ghost" data-dash-view="quick">前往自由词条拼装工坊 ${ICO.arrow}</button>
-        </div>
-        <div class="dash-spark-grid">
-          ${sparkModes.map(m => `<button type="button" class="dash-spark-card" data-spark-mode="${m.id}">
-            <div class="dash-spark-ico">${m.ico}</div>
-            <div class="dash-spark-txt"><b>${m.title}</b><span>${m.desc}</span></div>
-          </button>`).join('')}
-        </div>
-      </section>
+      <div class="mag-divider"></div>
 
-      <section class="dash-roadmap" aria-label="创作空间">
-        ${roadmap.map(step => `<button type="button" class="dash-step ${step.done ? 'done' : ''} ${nextStep === step.key ? 'next' : ''}" data-dash-view="${step.key}">
-          <span class="dash-step-num">${step.done ? '✓' : step.num}</span>
-          <span class="dash-step-body"><b>${step.title}</b><span>${step.meta}</span></span>
-          ${nextStep === step.key ? '<span class="dash-step-tag">推荐</span>' : ''}
-        </button>`).join('')}
-      </section>
-
-      <section aria-label="可视化世界档案">
-        <div class="sec-head" style="margin-bottom:10px">
-          <h2 class="sec-title">可视化世界档案 · 角色 / 舆图 / 势力 / 能力 / 物品</h2>
-          <button class="btn btn-sm btn-ghost" data-dash-view="world">进入世界观工作室 ${ICO.arrow}</button>
-        </div>
-        <div class="dash-studio-grid">
-          <button type="button" class="dash-studio-card" data-dash-world="characters">
-            <div class="dash-studio-head"><span>角色专属档案</span>${ICO.user}</div>
-            <b>${confirmedEnts.filter(e => e.kind === 'character').length} 位角色</b>
-            <div class="dash-studio-avatars" data-i18n-skip>
-              ${characters.length ? characters.map(c => `<div class="ent-avatar">${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : esc((c.name || '?')[0])}</div>`).join('') : '<span class="small muted">立绘 / 数值 / 轨迹 / 酒馆卡</span>'}
+      <!-- 第二幕：双栏编辑部版面（左：火花入口 + 手稿展台 | 右：角色橱窗 + 实时舆图） -->
+      <section class="mag-issue">
+        <div class="mag-col-left">
+          <div class="mag-sec">
+            <div class="mag-sec-head">
+              <h2>火花启程 · 从任一瞬间长出世界</h2>
+              <button type="button" class="btn btn-sm btn-ghost" data-dash-view="quick">自由词条拼装工坊 ${ICO.arrow}</button>
             </div>
-          </button>
-          <button type="button" class="dash-studio-card" data-dash-world="map">
-            <div class="dash-studio-head"><span>世界舆图与轨迹</span>${ICO.pin}</div>
-            <b>${confirmedEnts.filter(e => e.kind === 'location').length} 处地点</b>
-            <span class="small muted">已绑定 ${S.chapters.filter(c => c.locationId).length} 章 · ${confirmedEnts.filter(e => e.kind === 'faction').length} 支势力</span>
-          </button>
-          <button type="button" class="dash-studio-card" data-dash-world="abilities">
-            <div class="dash-studio-head"><span>能力与特殊设定图</span>${ICO.scale}</div>
-            <b>${novel.worldSystem?.tiers?.length || 0} 阶体系</b>
-            <span class="small muted" data-i18n-skip>${esc(novel.worldSystem?.name || '战力阶位 / 单位换算 / 关系网')}</span>
-          </button>
-          <button type="button" class="dash-studio-card" data-dash-world="items">
-            <div class="dash-studio-head"><span>物品流转与关系网</span>${ICO.box}</div>
-            <b>${confirmedEnts.filter(e => e.kind === 'item').length} 件器物</b>
-            <span class="small muted">分章归属链 / 防冲突校验</span>
-          </button>
+            <div class="mag-spark-list">
+              ${sparkModes.map(m => `<button type="button" class="mag-spark-row" data-spark-mode="${m.id}">
+                <span class="mag-idx tnum">${m.num}</span>
+                <div class="mag-spark-copy"><b>${m.title}</b><span>${m.desc}</span></div>
+                <span class="mag-arrow">${ICO.arrow}</span>
+              </button>`).join('')}
+            </div>
+          </div>
+
+          <div class="mag-sec">
+            <div class="mag-sec-head">
+              <h2>手稿展台与目录</h2>
+              <div class="row-wrap">
+                ${hasProse && current ? `<button class="btn btn-sm btn-ghost" data-open-ch="${current.id}">打开当前章 ${ICO.arrow}</button>` : ''}
+                <button class="btn btn-sm" id="d-first-ch">${hasOutline && !S.chapters.length ? '去按大纲建章' : '新建章节'}</button>
+              </div>
+            </div>
+            ${hasProse && current && excerpt ? `<blockquote class="mag-pullquote" data-i18n-skip>
+              <div class="mag-pull-ch">${esc(current.title)}</div>
+              <p>${esc(excerpt.slice(-260))}</p>
+            </blockquote>` : ''}
+            ${S.chapters.length ? `<div class="mag-ch-list">${S.chapters.slice(0, 6).map((ch, i) => `
+              <button type="button" class="mag-ch-row" data-open-ch="${ch.id}">
+                <span class="mag-idx tnum">${String(i + 1).padStart(2, '0')}</span>
+                <b data-i18n-skip>${esc(ch.title)}</b>
+                <span class="small muted tnum">${fmtNum(ch.wordCount || 0)} 字</span>
+                ${statusTag(ch.status)}
+              </button>`).join('')}</div>` : `<p class="small muted">${hasOutline ? '大纲已就绪，前往大纲页或写作页落笔成章。' : '可先在右侧探索世界观，或点击上方从任一灵感火花起步。'}</p>`}
+          </div>
+
+          <div class="mag-col-foot">
+            <button class="btn btn-sm btn-ghost" data-dash-view="outline">${ICO.branch}剧情树与平行分支 (${outlineAll.length})</button>
+            <button class="btn btn-sm btn-ghost" data-dash-view="generation">专业精调参数</button>
+            <button class="btn btn-sm btn-ghost" id="d-delete">删除作品</button>
+          </div>
         </div>
+
+        <aside class="mag-col-right" aria-label="世界图鉴橱窗">
+          <div class="mag-sec">
+            <div class="mag-sec-head">
+              <h2>世界图鉴橱窗 · 人物群像</h2>
+              <button type="button" class="btn btn-sm btn-ghost" data-dash-world="characters">完整图鉴 ${ICO.arrow}</button>
+            </div>
+            <div class="mag-cast-strip">
+              ${characters.length ? characters.slice(0, 3).map(c => `<button type="button" class="mag-cast-card" data-open-char="${c.id}">
+                <div class="mag-cast-art" data-i18n-skip>
+                  ${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : `<div class="mag-cast-mono">${esc((c.name || '?')[0])}</div>`}
+                </div>
+                <div class="mag-cast-info" data-i18n-skip><b>${esc(c.name)}</b><span>${esc(c.powerRank || c.role || '查看角色档案')}</span></div>
+              </button>`).join('') : `<button type="button" class="mag-empty-slot" data-dash-world="characters">${ICO.user}<span>创建第一位主角，展示ta的立绘与时间线档案</span></button>`}
+            </div>
+          </div>
+
+          <div class="mag-sec">
+            <div class="mag-sec-head">
+              <h2>世界舆图预览</h2>
+              <button type="button" class="btn btn-sm btn-ghost" data-dash-world="map">进入舆图工作室 ${ICO.arrow}</button>
+            </div>
+            <button type="button" class="mag-minimap" data-dash-world="map">
+              ${locations.length ? miniMapSvg : `<div class="mag-minimap-empty">${ICO.pin}<span>尚未标注地点，点击进入舆图画布</span></div>`}
+            </button>
+          </div>
+
+          <div class="mag-world-idx">
+            <button type="button" class="mag-world-row" data-dash-world="factions">
+              <span>势力格局与外交网</span>
+              <b class="tnum">${factions.length} 支势力</b>
+            </button>
+            <button type="button" class="mag-world-row" data-dash-world="abilities">
+              <span>能力体系与特殊设定</span>
+              <b class="tnum">${novel.worldSystem?.tiers?.length || 0} 阶体系</b>
+            </button>
+            <button type="button" class="mag-world-row" data-dash-world="items">
+              <span>器物流转与归属台账</span>
+              <b class="tnum">${items.length} 件器物</b>
+            </button>
+          </div>
+        </aside>
       </section>
-
-      ${hasProse && current ? `<section class="card dash-reading"><div class="sec-head"><h2 class="sec-title">上次写到</h2>
-        <button class="btn btn-sm btn-ghost" data-open-ch="${current.id}">打开章节 ${ICO.arrow}</button></div>
-        <h3 data-i18n-skip>${esc(current.title)}</h3>
-        ${excerpt ? `<p class="dash-excerpt" data-i18n-skip>${esc(excerpt.slice(-420))}</p>` : '<p class="muted">这一章还没有正文。</p>'}
-      </section>` : ''}
-
-      <div class="dash-reference">
-        <section class="card dash-reading"><div class="sec-head"><h2 class="sec-title">01 · 登场人物与设定</h2><button class="btn btn-sm btn-ghost" data-dash-view="world">打开世界观</button></div>
-          ${characters.length?characters.map(e=>`<div class="dash-reference-row" data-i18n-skip><b>${esc(e.name)}</b>${e.description?`<p>${esc(e.description.slice(0,110))}</p>`:''}</div>`).join(''):'<p class="muted">还没有确认的人物设定，建议先完善世界观。</p>'}
-        </section>
-        <section class="card dash-reading"><div class="sec-head"><h2 class="sec-title">02 · 故事大纲</h2><button class="btn btn-sm btn-ghost" data-dash-view="outline">打开大纲</button></div>
-          ${outline.length?outline.map(row=>`<div class="dash-reference-row" data-i18n-skip><b>${esc(row.title)}</b>${row.summary?`<p>${esc(row.summary.slice(0,110))}</p>`:''}</div>`).join(''):'<p class="muted">还没有大纲。建议先规划故事结构，再生成章节。</p>'}
-        </section>
-      </div>
-
-      <div class="sec-head"><h2 class="sec-title">03 · 章节目录</h2><button class="btn btn-sm" id="d-first-ch">${hasOutline && !S.chapters.length ? '去按大纲建章' : '新建章节'}</button></div>
-      ${S.chapters.length?`<div class="card card-flush recent-list">${S.chapters.slice(0,8).map((ch,i)=>`
-        <button class="node dash-chapter" data-open-ch="${ch.id}">
-          <span class="node-num">${i+1}</span><span class="node-body"><b data-i18n-skip>${esc(ch.title)}</b><span class="small muted"> · ${fmtNum(ch.wordCount||0)} 字</span></span>
-          <span class="node-status">${statusTag(ch.status)}</span></button>`).join('')}</div>`:`<p class="muted">${hasOutline ? '大纲已就绪，可以去大纲页或创作流程按大纲生成章节。' : '还没有章节。请先完成设定与故事大纲，章节放在最后生成。'}</p>`}
-      ${S.chapters.length>8?'<button class="btn btn-ghost" data-dash-view="write">查看全部章节</button>':''}
-
-      <div class="dash-hero-acts">
-        <button class="btn btn-ghost" data-dash-view="quick">一键开书（小白向导）</button>
-        <button class="btn btn-ghost" data-dash-view="generation">专业精调</button>
-        <button class="btn btn-ghost" id="d-delete">删除作品</button>
-      </div>
     </div>`;
+
     const start=$('#d-start-idea');
     if(start)start.onclick=async()=>{await go('quick');};
     const cont=$('#d-continue');
@@ -182,6 +218,7 @@ VIEWS.dash = {
     $('#d-delete').onclick = () => confirmTrashNovel(novel);
     $$('[data-dash-view]',box).forEach(button=>button.onclick=()=>go(button.dataset.dashView));
     $$('[data-dash-world]',box).forEach(button=>button.onclick=()=>go('world',{tab:button.dataset.dashWorld}));
+    $$('[data-open-char]',box).forEach(button=>button.onclick=()=>go('world',{tab:'characters',entityId:Number(button.dataset.openChar)}));
     $$('[data-open-ch]',box).forEach(button=>button.onclick=()=>{
       const chapter=S.chapters.find(ch=>ch.id===Number(button.dataset.openCh));
       if (chapter) { S.chapter=chapter;go('write'); }

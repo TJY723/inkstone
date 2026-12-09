@@ -5,12 +5,12 @@
 
 .app {
   display: grid;
-  grid-template-columns: var(--nav-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   transition: grid-template-columns var(--norm);
 }
-body.nav-collapsed .app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+body.nav-collapsed .app { grid-template-columns: minmax(0, 1fr); }
 
 /* ============================================================
    侧边导航：素宣温润纸色，低干扰、高聚焦
@@ -209,20 +209,119 @@ body.nav-collapsed .rail-btn[data-tip]:hover::after {
 /* 隐藏星空背景画布，还创作者纯粹纸面 */
 #starfield { display: none !important; }
 
-/* ---------- 顶栏 ---------- */
-.topbar {
-  height: var(--topbar-h);
-  flex: 0 0 var(--topbar-h);
+/* ---------- 统一杂志式顶部报头（Masthead） ---------- */
+.masthead {
+  height: 62px;
+  flex: 0 0 62px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 20px 0 24px;
+  gap: 14px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper-raised) 86%, transparent);
-  backdrop-filter: blur(10px) saturate(1.2);
+  background: var(--glass-hud);
+  backdrop-filter: blur(12px) saturate(1.15);
   position: relative;
-  z-index: 20;
+  z-index: 40;
 }
+.masthead .rail-brand {
+  height: auto;
+  flex: 0 0 auto;
+  padding: 0;
+  border-bottom: 0;
+  gap: 9px;
+}
+.masthead-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 8px;
+}
+.masthead-nav > .rail-btn {
+  width: auto;
+  height: 62px;
+  padding: 0 11px;
+  margin-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14.5px;
+  color: var(--ink-mute);
+  gap: 5px;
+}
+.masthead-nav > .rail-btn svg { display: none; }
+.masthead-nav > .rail-btn .rail-step {
+  font-size: 10.5px;
+  padding: 1px 5px;
+  color: var(--ink-faint);
+}
+.masthead-nav > .rail-btn:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.masthead-nav > .rail-btn.on {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 550;
+}
+.masthead-nav > .rail-btn.on::before { display: none; }
+.masthead-nav > .rail-btn.on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
+  border-radius: 2px 2px 0 0;
+}
+.masthead-quiet { opacity: .82; }
+.masthead-more {
+  position: relative;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.masthead-more > summary {
+  height: 62px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink-mute);
+  border-radius: 0;
+}
+.masthead-more > summary:hover { background: transparent; color: var(--ink); }
+.masthead-more > summary.on { color: var(--ink); font-weight: 550; }
+.masthead-more > summary::after { content: "▾"; transform: none; font-size: 11px; }
+.masthead-more[open] > summary::after { transform: rotate(180deg); }
+.masthead-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 176px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--paper-raised);
+  box-shadow: var(--sh-3);
+  display: grid;
+  gap: 2px;
+  z-index: 95;
+}
+.masthead-popover .rail-btn {
+  height: 36px;
+  font-size: 13.5px;
+  padding: 0 10px;
+  margin: 0;
+  border-radius: var(--r-sm);
+}
+.masthead-popover .rail-btn.on::before { display: none; }
+.masthead-pop-div { height: 1px; background: var(--line-soft); margin: 4px 6px; }
+.masthead-acts { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.topsearch-ico { width: 38px; height: 38px; }
 
 .crumb {
   display: flex; align-items: center; gap: 8px;

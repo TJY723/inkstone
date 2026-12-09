@@ -23,7 +23,7 @@ VIEWS.outline = {
 
     const done = S.outline.filter(o => o.status === 'done').length;
     const pct = S.outline.length ? done / S.outline.length : 0;
-    const showAside = _outlineViewMode !== 'tree';
+    const showAside = false;
 
     box.innerHTML = `
     <div class="split${showAside ? ' with-aside' : ''}">

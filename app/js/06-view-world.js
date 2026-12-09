@@ -58,7 +58,7 @@ VIEWS.world = {
       { id: 'graph',      label: '关系图谱',     ico: ICO.flow,   count: charCnt }
     ];
 
-    const showAside = _worldTab === 'cards';
+    const showAside = false;
     box.innerHTML = `
     <div class="split${showAside ? ' with-aside' : ''}">
       <div style="overflow-y:auto;min-height:0">

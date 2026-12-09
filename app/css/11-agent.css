@@ -8,8 +8,8 @@
 
 .agent { display: none; }
 
-body.agent-open .app { grid-template-columns: var(--nav-w) minmax(0, 1fr) var(--agent-w); }
-body.agent-open.nav-collapsed .app { grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--agent-w); }
+body.agent-open .app { grid-template-columns: minmax(0, 1fr) var(--agent-w); }
+body.agent-open.nav-collapsed .app { grid-template-columns: minmax(0, 1fr) var(--agent-w); }
 body.agent-resizing .app { transition: none; user-select: none; }
 body.agent-open .split.with-aside { grid-template-columns: minmax(0, 1fr); }
 body.agent-open .split.with-aside > .aside { display: none; }
@@ -309,8 +309,7 @@ body.agent-open .agent {
 /* ---------- 窄屏：抽屉 ---------- */
 @media (max-width: 1180px) {
   body.agent-open .app,
-  body.agent-open.nav-collapsed .app { grid-template-columns: var(--nav-w) minmax(0, 1fr); }
-  body.agent-open.nav-collapsed .app { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  body.agent-open.nav-collapsed .app { grid-template-columns: minmax(0, 1fr); }
   body.agent-open .split.with-aside { grid-template-columns: minmax(0, 1fr) var(--aside-w); }
   body.agent-open .split.with-aside > .aside { display: flex; }
   body.agent-open .agent {

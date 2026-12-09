@@ -10,16 +10,25 @@
   - **Sprint A**（Agent 改稿交互爽感升级，A0–A9）：**✅ 已完成**
   - **Sprint B1**（商业化画风、轻盈排版、双模式分流、多会话与去 AI 味，B1–B9）：**✅ 已完成**
   - **Inkstone 2.0 标志性产品力升级**（自由词条拼装工坊 + 可视化世界观工作室 + Image 2.6/Seedream 视觉生图联动 + 章节上下文精准校验）：**✅ 已完成**
-  - **Inkstone 3.0 全面生态重塑**（杂志级封面总览 + 四门渐进式火花工坊 + 势力格局与外交图 + 舆图势力版图/角色行动轨迹 + 交互式百科互链 + 交互式剧情树/平行 What-If 分支 + 视觉风格圣经 + 跨平台世界展示站 HTML / 酒馆 V2 PNG & JSON / Lorebook 导出）：**✅ 已完成并通过全量验收**
+  - **Inkstone 3.0 全面生态重塑**（火花工坊 + 势力格局 + 舆图轨迹 + 交互式百科与剧情树 + 视觉风格圣经 + HTML展示站/酒馆V2导出）：**✅ 已完成**
+  - **Inkstone 3.1 建筑级布局重构（Magazine × Game Codex × Full-Bleed Atlas）**（取消传统左侧边栏升级为统一顶部杂志报头 Masthead + 移动端底部停靠栏；总览彻底抛弃四卡片网格升级为非对称杂志封面跨页、书封展台、编辑部火花列表与实时缩略舆图；世界观角色图鉴升级为 3:4 英雄海报 + 底部人物胶片卷；世界舆图升级为全屏无框画布 + 悬浮毛玻璃 HUD）：**✅ 已完成并通过全量验收**
 - **最近一次实施负责人**：Antigravity
 - **最后更新时间**：2026-12-10
 - **当前验证基线**：
   - `npm run check`：**PASS**（42 scripts，无重复全局声明，所有 HTML 资源引用通过）
-  - `npm test`：**423 / 423 PASS**（0 失败；含新增 `dev/tests/inkstone-ecosystem-redesign.test.cjs` 4 组全面生态测试）
+  - `npm test`：**423 / 423 PASS**（0 失败；含 `dev/tests/inkstone-ecosystem-redesign.test.cjs` 4 组生态与 PNG 校验测试）
   - `node dev/agent-acceptance/run.mjs zh 1440 900`：**22 / 22 PASS**
   - `node dev/agent-acceptance/run.mjs en 1440 900`：**23 / 23 PASS**（含 `Z1` 英文界面零残留中文）
-  - `node dev/agent-acceptance/run.mjs zh 390 844`：**22 / 22 PASS**
-  - **真实 Chrome 实机巡检**：7 组日/夜双主题全视图（杂志封面总览 / 势力格局 / 舆图版图与轨迹 / 并排剧情树与平行分支 / 跨平台导出弹窗）全量 **0 控制台报错、0 横向溢出**，并已逐张审视截图确认排版。
+  - `node dev/agent-acceptance/run.mjs zh 390 844`：**22 / 22 PASS**（移动端底部停靠栏交互正常）
+  - **真实 Chrome 实机巡检**：7 组日/夜双主题 + 390px 移动端布局（杂志封面总览 / 角色海报图鉴与胶片卷 / 全屏悬浮 HUD 舆图 / 势力格局 / 并排剧情树 / 移动端底部栏）全量 **0 控制台报错、0 横向溢出**，截图已逐张人工复核。
+
+### 2026-12-10（第二轮）— Inkstone 3.1 顶部杂志报头、杂志封面总览、游戏角色海报展示台与全屏悬浮舆图重构
+- **空间与信息架构重塑（`app/index.html`, `app/css/00-tokens.css`, `app/css/02-shell.css`, `app/css/11-agent.css`, `app/css/99-responsive.css`, `app/js/09-app.js`）**：
+  - 移除传统 SaaS 左侧边栏与双顶栏，统一为 **杂志式顶部报头（Masthead）**：书封篆刻标 + 作品切换器 + 极简底线分页（总览 / 灵感工坊 / 专业精调 / 世界观 / 大纲 / 写作 / 审校 / 更多浮动菜单）+ 快捷搜索/语言/主题/AI 助手；窄屏（≤760px）自动演化为 **底部 Studio Dock** 停靠栏。
+- **数字杂志封面总览跨页（`app/js/04-view-dash.js`, `app/css/12-world-studio.css`）**：
+  - 全页改用非对称编辑部版式：左侧超大衬线主标题、行动操作与细线版记（Colophon 字数/对象/势力/大纲），右侧温润石台托起 3D 书脊质感 **2:3 立体书封展台**；下半区左侧为编号细线「火花启程」目录、手稿引用展台与章节列表，右侧为 3:4 人物群像竖卡与实时 SVG 缩略舆图。
+- **游戏角色海报展示台 & 全屏悬浮舆图（`app/js/06-view-world.js`, `app/js/06b-world-studio.js`, `app/js/07-view-plan.js`, `app/js/i18n-en.js`）**：
+  - 彻底移除世界观与大纲右侧冗余参谋栏；角色档案改用 **左侧 3:4 全出血海报立绘展示台 + 右侧开放式无框细线档案 + 底部人物胶片切换条**；世界舆图改用 **全屏画布 + 顶部悬浮毛玻璃 HUD + 可折叠右侧浮层详情栏**。
 
 ### 2026-12-10 — Inkstone 3.0 渐进式世界构建、可视化图谱与跨平台生态上线
 - **杂志级总览与 4 门渐进式火花工坊（`app/js/04-view-dash.js`, `app/js/16b-view-quick.js`, `app/css/12-world-studio.css`）**：

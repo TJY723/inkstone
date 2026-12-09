@@ -10,6 +10,7 @@
 const WORLD_STUDIO = (() => {
   let _worldShowTerritories = true;
   let _worldTrajectoryCharId = '';
+  let _worldMapInspectorOpen = true;
 
   const _relColors = {
     '同盟': 'var(--rel-ally)', '同伴': 'var(--rel-ally)', '搭档': 'var(--rel-ally)', '好友': 'var(--rel-ally)', '挚友': 'var(--rel-ally)',
@@ -97,147 +98,141 @@ const WORLD_STUDIO = (() => {
     const charFaction = sel.factionId ? factions.find(f => f.id === Number(sel.factionId)) : null;
 
     box.innerHTML = `
-      <div class="ws-char-layout">
-        <aside class="ws-char-rail">
-          <div class="ws-char-rail-head">
-            <span class="sec-title">人物名录 · ${chars.length}</span>
-            <button type="button" class="btn btn-sm" id="ws-char-add">${ICO.plus}新增</button>
-          </div>
-          <div class="ws-char-list">
-            ${chars.map(c => `<button type="button" class="ws-char-item ${c.id === sel.id ? 'on' : ''}" data-ws-char="${c.id}">
-              <div class="ent-avatar" data-i18n-skip>${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : esc((c.name || '?')[0])}</div>
-              <div class="ws-char-item-info" data-i18n-skip>
-                <b>${esc(c.name)}</b>
-                <span>${esc(c.powerRank || c.role || c.currentStatus || '点击查看档案')}</span>
+      <div class="codex-char-shell">
+        <div class="codex-char-stage">
+          <aside class="codex-poster-col">
+            <div class="codex-poster" data-i18n-skip>
+              ${sel.portrait
+                ? `<img src="${esc(sel.portrait)}" alt="${esc(sel.name)}">`
+                : `<div class="codex-poster-mono">${esc((sel.name || '?')[0])}</div>`}
+              <div class="codex-poster-overlay">
+                <div class="row-wrap">
+                  ${snap?.role ? `<span class="tag tag-line">${esc(snap.role)}</span>` : ''}
+                  ${charFaction ? `<span class="tag tag-jade">${esc(charFaction.name)}</span>` : ''}
+                  ${snap?.powerRank ? `<span class="tag tag-gild">${esc(snap.powerRank)}</span>` : ''}
+                </div>
+                <h2>${esc(sel.name)}</h2>
+                ${snap?.status ? `<div class="codex-poster-meta">${esc(snap.status)}</div>` : ''}
               </div>
-            </button>`).join('')}
-          </div>
-          <button type="button" class="btn btn-ai btn-sm" id="ws-char-ai">${ICO.spark}AI 定制新角色</button>
-        </aside>
-
-        <section class="ws-dossier">
-          <!-- 时间/章节状态校准器 -->
-          <div class="ws-scrubber">
-            <span class="sec-title">时间线状态切面</span>
-            <select class="select" id="ws-char-scrub-sel" style="width:auto;min-width:140px">
-              <option value="latest" ${_worldScrubChapter == null ? 'selected' : ''}>最新综合状态</option>
-              ${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => `<option value="${n}" ${_worldScrubChapter === n ? 'selected' : ''}>第 ${n} 章</option>`).join('')}
-            </select>
-            <input type="range" id="ws-char-scrub-range" min="1" max="${maxCh}" value="${_worldScrubChapter || maxCh}">
-            <span class="small muted">${_worldScrubChapter == null ? '显示全书最新状态' : `正查看「第 ${_worldScrubChapter} 章」时的状态、能力与持有物`}</span>
-          </div>
-
-          <!-- 形象与档案头 -->
-          <div class="ws-dossier-hero">
-            <div class="ws-portrait-col">
-              <div class="ws-portrait-frame" data-i18n-skip>
-                ${sel.portrait
-                  ? `<img src="${esc(sel.portrait)}" alt="${esc(sel.name)}">`
-                  : `<div class="ws-portrait-empty"><div class="ws-mono">${esc((sel.name || '?')[0])}</div><span>暂无立绘形象</span></div>`}
-              </div>
+            </div>
+            <div class="row-wrap" style="justify-content:center">
               <button type="button" class="btn btn-ai btn-sm" id="ws-char-gen-img">${ICO.spark}AI 生成立绘</button>
               <button type="button" class="btn btn-sm" id="ws-char-up-img">${ICO.up}上传肖像</button>
               <input type="file" id="ws-char-file" accept="image/*" style="display:none">
             </div>
+          </aside>
 
-            <div class="ws-dossier-info">
-              <div class="ws-dossier-top">
-                <div>
-                  <h2 data-i18n-skip>${esc(sel.name)}</h2>
-                  <div class="row-wrap" style="margin-top:6px" data-i18n-skip>
-                    ${snap?.role ? `<span class="tag tag-line">${esc(snap.role)}</span>` : ''}
-                    ${charFaction ? `<span class="tag tag-jade">${esc(charFaction.name)}</span>` : ''}
-                    ${snap?.powerRank ? `<span class="tag tag-jade">${esc(snap.powerRank)}</span>` : ''}
-                    ${snap?.unitChange ? `<span class="tag tag-gild">${esc(snap.unitChange)}</span>` : ''}
-                  </div>
-                </div>
-                <div class="row-wrap">
-                  <button type="button" class="btn btn-sm" id="ws-char-export-html">${ICO.globe}导出图鉴 HTML</button>
-                  <button type="button" class="btn btn-sm" id="ws-char-export-st">${ICO.card}酒馆 V2 卡</button>
-                  <button type="button" class="btn" id="ws-char-edit-base">${ICO.edit}编辑外貌与基础档案</button>
-                </div>
+          <section class="codex-dossier">
+            <div class="codex-dossier-top">
+              <div class="ws-scrubber" style="flex:1;min-width:240px">
+                <span class="sec-title">时间线切面</span>
+                <select class="select" id="ws-char-scrub-sel" style="width:auto;min-width:130px">
+                  <option value="latest" ${_worldScrubChapter == null ? 'selected' : ''}>最新综合状态</option>
+                  ${Array.from({ length: maxCh }, (_, i) => i + 1).map(n => `<option value="${n}" ${_worldScrubChapter === n ? 'selected' : ''}>第 ${n} 章</option>`).join('')}
+                </select>
+                <input type="range" id="ws-char-scrub-range" min="1" max="${maxCh}" value="${_worldScrubChapter || maxCh}">
               </div>
-
-              <div class="ws-kv-grid">
-                <div class="ws-kv">
-                  <label>外貌与衣着特征（用于生图与正文防走样）</label>
-                  <span class="ws-user-text" data-i18n-skip>${esc(snap?.appearance || '尚未填写，点击右上角补充身高、发色、神态、标志服饰')}</span>
-                </div>
-                <div class="ws-kv">
-                  <label>此时所在地点与状态</label>
-                  <span class="ws-user-text" data-i18n-skip>${snap?.locationName ? `${ICO.pin} ${esc(snap.locationName)}` : '未绑定地点'} · ${esc(snap?.status || '状态待填写')}</span>
-                </div>
-                <div class="ws-kv">
-                  <label>当前掌握能力</label>
-                  <span class="ws-user-text" data-i18n-skip>${snap?.abilities?.length ? esc(snap.abilities.join('、')) : '尚未录入能力标签'}</span>
-                </div>
-                <div class="ws-kv">
-                  <label>当前持有物品</label>
-                  <span class="ws-user-text" data-i18n-skip>${snap?.itemsHeld?.length ? esc(snap.itemsHeld.map(it => it.name).join('、')) : '此时暂无关键持有物'}</span>
-                </div>
+              <div class="row-wrap">
+                <button type="button" class="btn btn-sm" id="ws-char-export-html">${ICO.globe}导出图鉴 HTML</button>
+                <button type="button" class="btn btn-sm" id="ws-char-export-st">${ICO.card}酒馆 V2 卡</button>
+                <button type="button" class="btn btn-primary btn-sm" id="ws-char-edit-base">${ICO.edit}编辑外貌与基础档案</button>
               </div>
-
-              <div class="ws-bio-box ws-user-text" data-i18n-skip>${esc(sel.description || '暂无人物简介。')}</div>
             </div>
-          </div>
 
-          <!-- 基础数值 + 雷达图 -->
-          <div class="ws-stats-card">
-            <div style="display:grid;gap:14px">
+            <div class="codex-section">
+              <div class="codex-kv-strip">
+                <div>
+                  <label>外貌与衣着特征（用于生图与正文防走样）</label>
+                  <p data-i18n-skip>${esc(snap?.appearance || '尚未填写，点击右上角补充身高、发色、神态、标志服饰')}</p>
+                </div>
+                <div>
+                  <label>此时所在地点与状态</label>
+                  <p data-i18n-skip>${snap?.locationName ? `${ICO.pin} ${esc(snap.locationName)}` : '未绑定地点'} · ${esc(snap?.status || '状态待填写')}</p>
+                </div>
+                <div>
+                  <label>当前掌握能力</label>
+                  <p data-i18n-skip>${snap?.abilities?.length ? esc(snap.abilities.join('、')) : '尚未录入能力标签'}</p>
+                </div>
+                <div>
+                  <label>当前持有物品</label>
+                  <p data-i18n-skip>${snap?.itemsHeld?.length ? esc(snap.itemsHeld.map(it => it.name).join('、')) : '此时暂无关键持有物'}</p>
+                </div>
+              </div>
+              <p class="ws-user-text" style="color:var(--ink-soft);line-height:1.85" data-i18n-skip>${esc(sel.description || '暂无人物简介。')}</p>
+            </div>
+
+            <div class="codex-section">
               <div class="sec-head" style="margin:0">
-                <span class="sec-title">基础数值与量级 (${stats.length} 项)</span>
+                <span class="sec-title">基础数值与雷达图 (${stats.length} 项)</span>
                 <button type="button" class="btn btn-sm" id="ws-char-edit-stats">${ICO.plus}配置基础数值</button>
               </div>
-              ${stats.length ? `<div class="ws-stat-bars">
-                ${stats.map(s => {
-                  const isNum = Number.isFinite(Number(s.value)) && Number(s.max) > 0;
-                  const pct = isNum ? Math.max(0, Math.min(100, Math.round(Number(s.value) / Number(s.max) * 100))) : 50;
-                  return `<div class="ws-stat-row" data-i18n-skip>
-                    <div class="ws-stat-meta"><b>${esc(s.label)}</b><span class="tnum">${esc(String(s.value))}${isNum ? ` / ${esc(String(s.max))}` : ''}${s.unit ? ` ${esc(s.unit)}` : ''}</span></div>
-                    <div class="ws-stat-track"><div class="ws-stat-fill" style="width:${pct}%"></div></div>
-                  </div>`;
-                }).join('')}
-              </div>` : `<p class="small muted">添加生命、灵力、战力、资产、精神力等基础数值，生成章节时 AI 将严格按数值区间书写。</p>`}
-            </div>
-            <div class="ws-radar-wrap">${renderRadarSvg(stats)}</div>
-          </div>
-
-          <!-- 分时间段状态 / 能力 / 持有物台账 -->
-          <div class="ws-ledger-card">
-            <div class="sec-head" style="margin:0">
-              <div>
-                <span class="sec-title">分时间段状态、能力与物品持有台账</span>
-                <p class="small muted" style="margin-top:3px">精确记录从第 X 章到第 Y 章做了什么、拥有哪件宝物、战力单位如何变化，防串戏穿帮。</p>
+              <div class="ws-stats-card" style="padding:14px 0;border:0;background:transparent">
+                <div>
+                  ${stats.length ? `<div class="ws-stat-bars">
+                    ${stats.map(s => {
+                      const isNum = Number.isFinite(Number(s.value)) && Number(s.max) > 0;
+                      const pct = isNum ? Math.max(0, Math.min(100, Math.round(Number(s.value) / Number(s.max) * 100))) : 50;
+                      return `<div class="ws-stat-row" data-i18n-skip>
+                        <div class="ws-stat-meta"><b>${esc(s.label)}</b><span class="tnum">${esc(String(s.value))}${isNum ? ` / ${esc(String(s.max))}` : ''}${s.unit ? ` ${esc(s.unit)}` : ''}</span></div>
+                        <div class="ws-stat-track"><div class="ws-stat-fill" style="width:${pct}%"></div></div>
+                      </div>`;
+                    }).join('')}
+                  </div>` : `<p class="small muted">添加生命、灵力、战力、资产、精神力等基础数值，生成章节时 AI 将严格按数值区间书写。</p>`}
+                </div>
+                <div class="ws-radar-wrap">${renderRadarSvg(stats)}</div>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="ws-ledger-add">${ICO.plus}新增时间段记录</button>
             </div>
-            ${ledger.length ? ledger.map(row => {
-              const active = _worldScrubChapter != null && row.fromChapter <= _worldScrubChapter && (row.toChapter == null || _worldScrubChapter <= row.toChapter);
-              const spanTxt = row.toChapter == null ? `第 ${row.fromChapter} 章起` : `第 ${row.fromChapter}–${row.toChapter} 章`;
-              const locName = (row.locationId && locs.find(l => l.id === row.locationId)?.name) || row.locationName || '';
-              return `<article class="ws-ledger-row ${active ? 'active-span' : ''}">
-                <div class="ws-ledger-head">
-                  <div class="row-wrap" data-i18n-skip>
-                    <span class="tag tag-jade">${esc(spanTxt)}${row.timeLabel ? ` · ${esc(row.timeLabel)}` : ''}</span>
-                    ${locName ? `<span class="tag tag-line">${ICO.pin} ${esc(locName)}</span>` : ''}
-                    ${row.powerRank ? `<span class="tag tag-gild">${esc(row.powerRank)}</span>` : ''}
-                    ${row.unitChange ? `<span class="tag tag-ok">${esc(row.unitChange)}</span>` : ''}
-                  </div>
-                  <div class="row-wrap">
-                    <button type="button" class="btn btn-sm btn-ghost" data-lg-edit="${esc(row.id)}">编辑</button>
-                    <button type="button" class="btn btn-sm btn-ghost" data-lg-del="${esc(row.id)}">删除</button>
-                  </div>
+
+            <div class="codex-section">
+              <div class="sec-head" style="margin:0">
+                <div>
+                  <span class="sec-title">分时间段状态、能力与物品持有台账</span>
+                  <p class="small muted" style="margin-top:3px">精确记录第 X–Y 章做了什么、拥有哪件器物、战力如何演化。</p>
                 </div>
-                <div class="ws-ledger-chips" data-i18n-skip>
-                  ${row.status ? `<span class="small"><b>状态：</b>${esc(row.status)}</span>` : ''}
-                  ${row.abilities.length ? `<span class="small"><b>能力：</b>${esc(row.abilities.join('、'))}</span>` : ''}
-                  ${row.items.length ? `<span class="small"><b>物品变动：</b>${row.items.map(it => `[${esc(it.action)}] ${esc(it.name)}`).join('，')}</span>` : ''}
-                </div>
-                ${row.note ? `<p class="small muted ws-user-text" data-i18n-skip>${esc(row.note)}</p>` : ''}
-              </article>`;
-            }).join('') : `<p class="small muted">尚未记录分章时间段演化。点击右上角「新增时间段记录」，即可追踪ta每段时期的所作所为、地点、境界与持有物变化。</p>`}
-          </div>
-        </section>
+                <button type="button" class="btn btn-primary btn-sm" id="ws-ledger-add">${ICO.plus}新增时间段记录</button>
+              </div>
+              ${ledger.length ? ledger.map(row => {
+                const active = _worldScrubChapter != null && row.fromChapter <= _worldScrubChapter && (row.toChapter == null || _worldScrubChapter <= row.toChapter);
+                const spanTxt = row.toChapter == null ? `第 ${row.fromChapter} 章起` : `第 ${row.fromChapter}–${row.toChapter} 章`;
+                const locName = (row.locationId && locs.find(l => l.id === row.locationId)?.name) || row.locationName || '';
+                return `<article class="ws-ledger-row ${active ? 'active-span' : ''}">
+                  <div class="ws-ledger-head">
+                    <div class="row-wrap" data-i18n-skip>
+                      <span class="tag tag-jade">${esc(spanTxt)}${row.timeLabel ? ` · ${esc(row.timeLabel)}` : ''}</span>
+                      ${locName ? `<span class="tag tag-line">${ICO.pin} ${esc(locName)}</span>` : ''}
+                      ${row.powerRank ? `<span class="tag tag-gild">${esc(row.powerRank)}</span>` : ''}
+                      ${row.unitChange ? `<span class="tag tag-ok">${esc(row.unitChange)}</span>` : ''}
+                    </div>
+                    <div class="row-wrap">
+                      <button type="button" class="btn btn-sm btn-ghost" data-lg-edit="${esc(row.id)}">编辑</button>
+                      <button type="button" class="btn btn-sm btn-ghost" data-lg-del="${esc(row.id)}">删除</button>
+                    </div>
+                  </div>
+                  <div class="ws-ledger-chips" data-i18n-skip>
+                    ${row.status ? `<span class="small"><b>状态：</b>${esc(row.status)}</span>` : ''}
+                    ${row.abilities.length ? `<span class="small"><b>能力：</b>${esc(row.abilities.join('、'))}</span>` : ''}
+                    ${row.items.length ? `<span class="small"><b>物品变动：</b>${row.items.map(it => `[${esc(it.action)}] ${esc(it.name)}`).join('，')}</span>` : ''}
+                  </div>
+                  ${row.note ? `<p class="small muted ws-user-text" data-i18n-skip>${esc(row.note)}</p>` : ''}
+                </article>`;
+              }).join('') : `<p class="small muted">尚未记录分章时间段演化。</p>`}
+            </div>
+          </section>
+        </div>
+
+        <nav class="codex-filmstrip" aria-label="切换角色">
+          ${chars.map(c => `<button type="button" class="codex-film-card ${c.id === sel.id ? 'on' : ''}" data-ws-char="${c.id}">
+            <div class="codex-film-art" data-i18n-skip>${c.portrait ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">` : `<span class="ws-mono" style="font-size:28px">${esc((c.name || '?')[0])}</span>`}</div>
+            <b data-i18n-skip>${esc(c.name)}</b>
+            <span data-i18n-skip>${esc(c.powerRank || c.role || '')}</span>
+          </button>`).join('')}
+          <button type="button" class="codex-film-card" id="ws-char-add" style="justify-content:center;align-items:center;padding:12px">
+            ${ICO.plus}<b>新增角色</b>
+          </button>
+          <button type="button" class="codex-film-card" id="ws-char-ai" style="justify-content:center;align-items:center;padding:12px">
+            ${ICO.spark}<b>AI 定制</b>
+          </button>
+        </nav>
       </div>`;
 
     $$('[data-ws-char]', box).forEach(b => b.onclick = () => {
@@ -852,66 +847,63 @@ const WORLD_STUDIO = (() => {
     const charsAtLoc = selLoc ? chars.filter(c => Number(c.locationId) === selLoc.id) : [];
 
     box.innerHTML = `
-      <div style="display:grid;gap:16px">
-        <div class="ws-ledger-head">
-          <div class="row-wrap">
+      <div class="atlas-stage" id="ws-map-canvas">
+        <div class="atlas-hud">
+          <div class="atlas-hud-pill">
             <div class="seg" role="group" aria-label="地图样式">
               ${styles.map(s => `<button type="button" class="${activeStyle === s.id ? 'on' : ''}" data-map-style="${s.id}">${s.label}</button>`).join('')}
             </div>
             <button type="button" class="chip ${_worldShowTerritories ? 'on' : ''}" id="ws-map-terr">${ICO.shield}势力版图</button>
-            <select class="select" id="ws-map-traj" style="width:auto;min-width:155px" aria-label="角色行动轨迹">
+            <select class="select" id="ws-map-traj" style="width:auto;min-width:152px;height:32px;min-height:32px;padding:0 28px 0 10px;line-height:30px;font-size:13px" aria-label="角色行动轨迹">
               <option value="">角色轨迹：关闭</option>
               ${chars.map(c => `<option value="${c.id}" ${Number(_worldTrajectoryCharId) === c.id ? 'selected' : ''} data-i18n-skip>轨迹：${esc(c.name)}</option>`).join('')}
             </select>
           </div>
-          <div class="row-wrap">
-            <button type="button" class="btn btn-sm" id="ws-loc-add">${ICO.plus}新增地点</button>
-            <button type="button" class="btn btn-sm" id="ws-route-add">${ICO.flow}添加路线</button>
-            <button type="button" class="btn btn-sm btn-ai" id="ws-map-art">${ICO.spark}AI 生成舆图绘卷</button>
-            <button type="button" class="btn btn-sm" id="ws-map-exp">${ICO.dl}导出 SVG</button>
+          <div class="atlas-hud-pill">
+            <button type="button" class="btn btn-sm" id="ws-loc-add">${ICO.plus}地点</button>
+            <button type="button" class="btn btn-sm" id="ws-route-add">${ICO.flow}路线</button>
+            <button type="button" class="btn btn-sm btn-ai" id="ws-map-art">${ICO.spark}AI 绘卷</button>
+            <button type="button" class="btn btn-sm" id="ws-map-exp">${ICO.dl}SVG</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="ws-map-insp-toggle">${_worldMapInspectorOpen ? '收起详情' : '展开详情'}</button>
           </div>
         </div>
 
-        <div class="ws-map-shell">
-          <div class="ws-map-board" id="ws-map-canvas">
-            ${locs.length ? svg : emptyBox(ICO.pin, '还没有地点设定', '先添加城市、秘境、基地等地点，拖拽排好版图再写大纲与章节。', `<button class="btn btn-primary" id="ws-loc-add2">${ICO.plus}创建第一个地点</button>`)}
-          </div>
+        <div id="ws-map-svg-wrap">${locs.length ? svg : `<div style="padding:110px 24px 60px">${emptyBox(ICO.pin, '还没有地点设定', '先添加城市、秘境、基地等地点，拖拽排好版图再写大纲与章节。', `<button class="btn btn-primary" id="ws-loc-add2">${ICO.plus}创建第一个地点</button>`)}</div>`}</div>
 
-          <aside class="ws-map-inspector">
-            ${selLoc ? `
-              <div>
-                <span class="tag tag-jade">地点详情 · 可拖拽左侧图标调整位置</span>
-                <h3 style="font-family:var(--font-serif);font-size:20px;margin-top:8px" data-i18n-skip>${esc(selLoc.name)}</h3>
-                <p class="small muted ws-user-text" style="margin-top:6px;line-height:1.7" data-i18n-skip>${esc(selLoc.description || '暂无地点描述。')}</p>
+        <aside class="atlas-inspector" id="ws-atlas-inspector" ${_worldMapInspectorOpen && locs.length ? '' : 'hidden'}>
+          ${selLoc ? `
+            <div>
+              <span class="tag tag-jade">可拖拽画布地点调整坐标</span>
+              <h3 style="font-family:var(--font-serif);font-size:20px;margin-top:8px" data-i18n-skip>${esc(selLoc.name)}</h3>
+              <p class="small muted ws-user-text" style="margin-top:6px;line-height:1.7" data-i18n-skip>${esc(selLoc.description || '暂无地点描述。')}</p>
+            </div>
+            <div class="field" style="margin:0">
+              <label class="label" for="ws-loc-faction">控制 / 所属势力</label>
+              <select class="select" id="ws-loc-faction">
+                <option value="">中立 / 无归属势力</option>
+                ${factions.map(f => `<option value="${f.id}" ${Number(selLoc.factionId) === f.id ? 'selected' : ''} data-i18n-skip>${esc(f.name)}</option>`).join('')}
+              </select>
+            </div>
+            ${trajStops.length ? `<div>
+              <div class="sec-title" style="margin-bottom:6px">${esc(trajChar.name)} 行动轨迹 (${trajStops.length} 站)</div>
+              <div style="display:grid;gap:4px">
+                ${trajStops.map((s, i) => `<div class="small" data-i18n-skip><b>${i + 1}.</b> ${esc(s.locationName)} <span class="muted">(${esc(s.spanLabel)})</span></div>`).join('')}
               </div>
-              <div class="field" style="margin:0">
-                <label class="label" for="ws-loc-faction">控制 / 所属势力</label>
-                <select class="select" id="ws-loc-faction">
-                  <option value="">中立 / 无归属势力</option>
-                  ${factions.map(f => `<option value="${f.id}" ${Number(selLoc.factionId) === f.id ? 'selected' : ''} data-i18n-skip>${esc(f.name)}</option>`).join('')}
-                </select>
+            </div>` : ''}
+            <div>
+              <div class="sec-title" style="margin-bottom:6px">停留角色 (${charsAtLoc.length})</div>
+              ${charsAtLoc.length ? `<div class="row-wrap">${charsAtLoc.map(c => `<button type="button" class="tag tag-gild" data-map-char="${c.id}" data-i18n-skip>${esc(c.name)}</button>`).join('')}</div>` : '<span class="small muted">暂无绑定角色</span>'}
+            </div>
+            <div>
+              <div class="sec-title" style="margin-bottom:6px">发生于此的章节 (${boundChs.length}) & 大纲 (${boundOutlines.length})</div>
+              <div style="display:grid;gap:6px">
+                ${boundChs.map(c => `<button type="button" class="btn btn-sm" style="justify-content:flex-start" data-map-open-ch="${c.id}" data-i18n-skip>${ICO.edit}${esc(c.title)}</button>`).join('')}
+                ${S.chapter ? `<button type="button" class="btn btn-sm btn-primary" id="ws-bind-cur-ch">把当前章《${esc(S.chapter.title)}》绑定到此地</button>` : ''}
               </div>
-              ${trajStops.length ? `<div>
-                <div class="sec-title" style="margin-bottom:6px">${esc(trajChar.name)} 行动轨迹 (${trajStops.length} 站)</div>
-                <div style="display:grid;gap:4px">
-                  ${trajStops.map((s, i) => `<div class="small" data-i18n-skip><b>${i + 1}.</b> ${esc(s.locationName)} <span class="muted">(${esc(s.spanLabel)})</span></div>`).join('')}
-                </div>
-              </div>` : ''}
-              <div>
-                <div class="sec-title" style="margin-bottom:6px">停留角色 (${charsAtLoc.length})</div>
-                ${charsAtLoc.length ? `<div class="row-wrap">${charsAtLoc.map(c => `<button type="button" class="tag tag-gild" data-map-char="${c.id}" data-i18n-skip>${esc(c.name)}</button>`).join('')}</div>` : '<span class="small muted">暂无绑定角色</span>'}
-              </div>
-              <div>
-                <div class="sec-title" style="margin-bottom:6px">发生于此的章节 (${boundChs.length}) & 大纲 (${boundOutlines.length})</div>
-                <div style="display:grid;gap:6px">
-                  ${boundChs.map(c => `<button type="button" class="btn btn-sm" style="justify-content:flex-start" data-map-open-ch="${c.id}" data-i18n-skip>${ICO.edit}${esc(c.title)}</button>`).join('')}
-                  ${S.chapter ? `<button type="button" class="btn btn-sm btn-primary" id="ws-bind-cur-ch">把当前章《${esc(S.chapter.title)}》绑定到此地</button>` : ''}
-                </div>
-              </div>
-              <button type="button" class="btn btn-sm" id="ws-loc-edit">编辑地点详情</button>
-            ` : '<p class="small muted">选择或添加一个地图地点后，可查看绑定章节与角色。</p>'}
-          </aside>
-        </div>
+            </div>
+            <button type="button" class="btn btn-sm" id="ws-loc-edit">编辑地点详情</button>
+          ` : '<p class="small muted">选择或添加一个地图地点后，可查看绑定章节与角色。</p>'}
+        </aside>
       </div>`;
 
     $$('[data-map-style]', box).forEach(b => b.onclick = async () => {
@@ -919,6 +911,8 @@ const WORLD_STUDIO = (() => {
       await _saveNovelWorld(S.novel.id, 'worldMap', { ...wmap, style: _worldMapStyle });
       renderMapStudio(box);
     });
+    const inspToggle = $('#ws-map-insp-toggle', box);
+    if (inspToggle) inspToggle.onclick = () => { _worldMapInspectorOpen = !_worldMapInspectorOpen; renderMapStudio(box); };
     const terrBtn = $('#ws-map-terr', box);
     if (terrBtn) terrBtn.onclick = () => { _worldShowTerritories = !_worldShowTerritories; renderMapStudio(box); };
     const trajSel = $('#ws-map-traj', box);
@@ -932,7 +926,7 @@ const WORLD_STUDIO = (() => {
     const addLoc = () => entityDialog();
     $('#ws-loc-add', box).onclick = addLoc;
     const a2 = $('#ws-loc-add2', box); if (a2) a2.onclick = addLoc;
-    $('#ws-map-exp', box).onclick = () => exportSVG($('#ws-map-canvas', box), `${S.novel.title}-世界舆图.svg`);
+    $('#ws-map-exp', box).onclick = () => exportSVG($('#ws-map-svg-wrap', box), `${S.novel.title}-世界舆图.svg`);
 
     $('#ws-route-add', box).onclick = () => {
       if (locs.length < 2) { toast('至少需要 2 个地点才能添加路线', 'warn'); return; }

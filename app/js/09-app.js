@@ -145,7 +145,11 @@ function syncNav(view) {
     else b.removeAttribute('aria-current');
   });
   const more = $('#rail-more');
-  if (more && ['notes', 'drafts', 'ideas', 'timeline'].includes(view)) more.open = true;
+  if (more) {
+    more.open = false;
+    const sum = $('summary', more);
+    if (sum) sum.classList.toggle('on', ['notes', 'drafts', 'ideas', 'timeline', 'settings'].includes(view));
+  }
   const assistant = $('#btn-ai-global');
   if (assistant) assistant.classList.toggle('on', view === 'assistant');
 }
@@ -346,8 +350,18 @@ async function navigateAfterEditorSave(view) {
 
 function bindShell() {
   $$('.rail-btn[data-view]').forEach(b => {
-    b.onclick = () => navigateAfterEditorSave(b.dataset.view);
+    b.onclick = () => {
+      const more = $('#rail-more');
+      if (more) more.open = false;
+      navigateAfterEditorSave(b.dataset.view);
+    };
   });
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('click', ev => {
+      const more = $('#rail-more');
+      if (more && more.open && !more.contains(ev.target)) more.open = false;
+    });
+  }
 
   const quick = $('#btn-quick-ai');
   // 顶栏「AI 助手」：打开 / 收起右侧的创作智能体

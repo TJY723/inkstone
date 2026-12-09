@@ -5,6 +5,9 @@
 
 @media (max-width: 1180px) {
   :root { --aside-w: 288px; }
+  .masthead { padding: 0 16px; gap: 10px; }
+  .masthead-nav > .rail-btn { padding: 0 8px; font-size: 13.5px; }
+  .masthead-quiet { display: none; }
   .writing { grid-template-columns: 208px minmax(0, 1fr); }
   .btn.topsearch { min-width: 0; }
   .topsearch > span { display: none; }
@@ -34,18 +37,42 @@
 }
 
 @media (max-width: 760px) {
-  :root { --rail-w: 60px; --topbar-h: 52px; }
+  :root { --rail-w: 0px; --topbar-h: 54px; }
   body:not(.zen) .app,
-  body:not(.zen).agent-open .app { grid-template-columns: var(--rail-w) minmax(0,1fr); transition: none; }
+  body:not(.zen).agent-open .app { grid-template-columns: minmax(0,1fr); transition: none; }
 
-  /* 侧栏：图标 + 小字标签 */
-  .rail-scroll, .rail-foot { padding-left: 6px !important; padding-right: 6px !important; }
-  .rail-btn { flex-direction: column; justify-content: center; gap: 2px; height: 48px !important; padding: 0 !important; }
-  .rail-btn svg { width: 17px; height: 17px; flex-basis: auto; }
-  body.nav-collapsed .rail-txt { display: block; flex: 0 0 auto; font-size: 9.5px; line-height: 12px; letter-spacing: 0; }
-  body.nav-collapsed .rail-btn.on::before { left: -6px; }
-  body.nav-collapsed .rail-btn[data-tip]:hover::after { display: none; }
-  .rail-collapse { display: none; }
+  .masthead { height: 54px; flex: 0 0 54px; padding: 0 10px; gap: 6px; backdrop-filter: none; background: var(--paper-raised); }
+  .masthead .rail-brand-txt { display: none; }
+  .masthead .novel-switch { flex: 1 1 auto; min-width: 0; }
+  .masthead .novel-switch .ns-current { max-width: none; flex: 1; }
+  .masthead-acts { gap: 4px; }
+  .masthead-nav {
+    position: fixed;
+    left: 0; right: 0; top: auto; bottom: 0;
+    height: 58px;
+    margin-left: 0;
+    padding: 0 6px;
+    background: var(--paper-raised);
+    border-top: 1px solid var(--line);
+    justify-content: space-around;
+    z-index: 60;
+  }
+  .masthead-nav > .rail-btn {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    height: 58px;
+    padding: 4px 2px;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .masthead-nav > .rail-btn svg { display: block; width: 17px; height: 17px; flex: 0 0 auto; }
+  .masthead-nav > .rail-btn .rail-step { display: none; }
+  .masthead-nav > .rail-btn.on::after { left: 22%; right: 22%; top: 0; bottom: auto; }
+  body.nav-collapsed .rail-txt { display: block; flex: 0 0 auto; font-size: 10px; line-height: 12px; letter-spacing: 0; }
+  .masthead-more > summary { height: 58px; padding: 0 8px; font-size: 11px; }
+  .masthead-popover { top: auto; bottom: calc(100% + 8px); right: 4px; }
+  .views { padding-bottom: 66px; }
 
   .topbar { padding: 0 12px; gap: 8px; }
   .crumb .hide-sm { display: none; }
